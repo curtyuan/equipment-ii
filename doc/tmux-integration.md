@@ -1,225 +1,108 @@
-# Tmux Integration
+# Native tmux integration
 
-Status: implemented.
+Sourcing ii inside tmux installs a server-level native command alias named
+`ii`. Use `Prefix + :`, then enter exactly `ii` in tmux's command prompt.
+The normal `Prefix + :` binding stays native or user-defined, except when
+migrating an explicitly recognized old ii adapter.
 
-Tmux popup input execution is available by default after `ii.plugin.zsh` is
-loaded inside tmux. Integration adds `ii` to tmux's native command language
-through the server-level `command-alias[]` option. It does not replace or wrap
-the `Prefix + :` key binding.
+The alias opens the Zsh input popup. It uses the same input editor as shell
+`ii pie`, but resolves only session variables and sends to the originating pane
+instead of evaluating inside the popup. It requires `y` confirmation and never
+copies. Shell `ii pie` uses current-shell rendering/eval and accepts Enter too;
+the two entrypoints are not behaviorally identical.
 
-## Behavior
-
-- Loading `ii.plugin.zsh` inside tmux idempotently installs the tmux command
-  alias `ii`.
-- `Prefix + :` remains tmux's native command prompt, or whatever custom binding
-  the user configured.
-- Entering `ii` in that prompt opens an isolated popup equivalent to shell
-  command `ii pie`: input, tmux-only render, confirmation, literal send to the
-  originating pane, and one final Enter. It does not copy to the clipboard.
-- `ii pice` remains the shell alias for input, copy, and execute. Its legacy
-  popup helper delegates to the same generic helper in copy mode.
-- There is no per-session enable/disable state. `ii tmux status` is read-only.
-- The alias belongs to the tmux server containing the shell that loaded the
-  plugin; integration never crosses servers.
-
-Static configuration controls automatic setup:
+## Configuration and scope
 
 ```zsh
-II_TMUX_INTEGRATION=1        # default
-II_TMUX_INTEGRATION=0        # do not install or update the alias
-II_TMUX_INTEGRATION_FORCE=1  # replace a conflicting alias named ii
+export II_TMUX_INTEGRATION=1        # enabled unless 0
+export II_TMUX_INTEGRATION_FORCE=0  # replace conflicting ii alias only with 1
 ```
 
-## Default Load Behavior
+Set these before loading. Setting integration to `0` skips setup; it does not
+remove an already installed alias. There is no per-session enable/disable
+command. The alias is server-wide, session `ii_*` variables are session-scoped,
+and workflow lane memory is a separate session option.
 
-After configuration and plugin functions are loaded:
+## Installation and refresh rules
+
+[ii_zsh_tmux_ensure](../src/zsh/lib/ordinary_tmux.zsh) checks tmux availability
+and an executable `${II_ZSH_ROOT}/script/ii-tmux-popup`, scans all
+`command-alias[]` entries and reads the marker:
 
 ```text
-not inside tmux
-  -> do nothing
-
-II_TMUX_INTEGRATION=0
-  -> do nothing
-
-current ii alias has the same version, index, and helper
-  -> leave it unchanged
-
-no command alias named ii
-  -> choose an unused command-alias[] index and install it
-
-another command alias named ii
-  -> force=1: replace that alias at its existing index
-  -> otherwise: preserve it and report one conflict notice
+@ii_integration_marker = version=3 index=INDEX helper=ABSOLUTE_HELPER_PATH
 ```
 
-Repeated plugin loads are silent. The installer must not occupy an existing
-array index. It scans the server's complete `command-alias[]` array and chooses
-an unused index starting at 100.
+`version=3` is the integration schema, not product version `0.2.12`.
 
-## Native Tmux Command
+| Observed state | Source-time behavior |
+| --- | --- |
+| Outside tmux or integration disabled | Skip |
+| Marker and generated alias exactly match | Keep alias; perform legacy cleanup |
+| No alias named `ii` | Install at first unused index starting at 100 |
+| Alias at marker index recognized as legacy ii-owned | Replace with current helper |
+| Other `ii` alias and force `1` | Replace that alias at its existing index |
+| Other `ii` alias without force | Preserve; issue one conflict notice per schema/helper |
 
-The installed array value is conceptually:
+The generated alias includes the product version in its title and the absolute
+helper path. Current ownership detection recognizes legacy strings
+`__tmux_popup`, `ii-tmux-input`, or `ii-tmux-pice`; it does **not** generally
+recognize an outdated alias using the current `ii-tmux-popup` name. A version
+or path change can therefore show `conflict` rather than refresh automatically.
+Inspect `ii tmux status`; use explicit force on reload only if replacing that
+alias is intended. The marker alone does not authorize arbitrary overwrites.
 
-```tmux
-set-option -s command-alias[INDEX] \
-  "ii=display-popup -EE -T 'ii pie VERSION' -w 90% -h 90% \
-  -d '#{pane_current_path}' /absolute/path/to/src/zsh/script/ii-tmux-popup \
-  execute '#{pane_id}' '#{session_id}'"
-```
+`@ii_integration_conflict_notice` suppresses repeated notices for a schema/helper
+pair. Setup failure is reported but does not prevent the plugin from loading.
+Multiple installs on one server share the same alias name; there is no automatic
+per-pane choice of plugin installation.
 
-`command-alias[]` is a native tmux server option. When tmux parses the unknown
-command `ii`, it expands the alias to `display-popup`. No command-prompt input
-is intercepted and no fallback dispatcher is involved. The installer verifies
-that the packaged Zsh helper is executable before publishing
-the alias.
+## Alias and popup process
 
-The intended interaction is:
+Conceptual alias expansion (installed paths use the flattened package layout):
 
 ```text
-Prefix + :
-  -> native tmux command prompt
-  -> enter ii
-  -> isolated ii pie popup
+ii=display-popup -EE -T 'ii pie VERSION' -w 90% -h 90%
+   -d '#{pane_current_path}' ABSOLUTE_HELPER
+   execute '#{pane_id}' '#{session_id}'
 ```
 
-Arguments are not part of the public contract; use exactly `ii`.
+`src/zsh/script/ii-tmux-popup` is the source helper; release packages install it
+at `script/ii-tmux-popup`. `--version` prints the helper version. On terminal
+stdin it re-execs interactive Zsh with `-f` when needed, sources ii with automatic
+integration disabled, then enters `ii_zsh_tmux_popup`. `execute` is the only
+supported popup mode. No legacy copy-mode popup helper is packaged.
 
-## Popup Entrypoint
+Input uses ZLE (`Enter` submit, `Alt-Enter` newline, Esc or complete `:q`/`:q!`
+cancel); streamed input supports EOF/`:w`. It does not read a prior tmux buffer.
+Editor cancellation returns success from the popup, empty input is rejected,
+and a declined send returns failure. Details of input are in
+[payloads.md](payloads.md#pasted-input).
 
-The native alias enters the packaged Zsh popup helper directly:
+The popup displays target pane/window, foreground command, render report and
+body. Missing values remain visible and produce an execute-anyway warning.
+`Send and execute? [y/N]` accepts only `y`/`Y`.
 
-```text
-tmux command alias
-  -> display-popup
-  -> src/zsh/script/ii-tmux-popup execute ORIGIN SESSION
-  -> render and confirm
-  -> validate and send to the originating pane
-```
+Before sending, the helper verifies the pane ID, pinned session and alive state.
+It loads body bytes into a named tmux buffer, pastes with buffer deletion, and
+sends one final Enter. Payload bytes are not embedded in `send-keys` arguments.
+A missing/changed pane or failed load/paste/Enter aborts with a diagnostic.
+A paste can succeed before Enter fails; `-EE` keeps unsuccessful popups visible.
+Pane identity checks do not establish prompt readiness or command completion.
 
-The native `:ii` alias therefore renders, confirms, sends, and executes without
-copying.
+## Legacy migration and status
 
-The Zsh ZLE reader preserves the popup editing contract: Enter finishes,
-Alt-Enter inserts a newline, Esc cancels, and `:q`/`:q!` cancel a complete
-buffer. Streamed input supports EOF and the standalone `:w` finish line.
-
-The alias captures `#{pane_id}` and `#{session_id}` when opening the popup. The
-helper snapshots the pane and uses both values for the final pre-send identity
-check.
-
-The popup process cannot rely on the originating pane's functions or startup
-state. Running the controller in a popup also leaves the originating pane at
-its shell so pasted input cannot be consumed by the controller.
-
-Popup rendering uses tmux-session `ii_` variables only. It previews the target,
-foreground command, render report, unresolved variables, and rendered body
-before confirmation.
-
-Confirmed text is transported literally:
-
-```text
-rendered text
-  -> tmux load-buffer
-  -> tmux paste-buffer to the pinned pane
-  -> tmux send-keys Enter
-```
-
-Payload text is never passed as a `tmux send-keys` command argument.
-
-## Installation Marker
-
-The global user option `@ii_integration_marker` identifies ii's installed
-alias. Its value contains:
-
-```text
-version=3 index=INDEX helper=/absolute/path/to/src/zsh/script/ii-tmux-popup
-```
-
-The marker lets ii refresh its own alias without treating an unrelated array
-entry as owned. A marker whose index is missing or no longer contains the
-expected ii command is stale and does not authorize overwriting another alias.
-
-`@ii_integration_conflict_notice` suppresses repeated conflict messages for the
-same integration version and helper.
-
-## Same-name Conflict
-
-If a user already has a tmux command alias named `ii`, automatic installation
-leaves it unchanged and reports once:
-
-```text
-ii: tmux command alias 'ii' is already defined; ii popup alias was not installed
-ii: set II_TMUX_INTEGRATION_FORCE=1 to replace it, or II_TMUX_INTEGRATION=0 to silence this notice
-```
-
-Force mode replaces only the conflicting `ii` array entry. It does not modify
-other aliases or the `Prefix + :` binding.
-
-## Migration from the Prefix Adapter
-
-Versions before schema 2 replaced `Prefix + :` with an ii-owned dispatcher that
-intercepted the exact text `ii pice`. During automatic installation, schema 2
-recognizes that old binding and restores:
-
-```tmux
-bind-key -T prefix : command-prompt
-```
-
-Only a binding positively recognized as the old ii adapter is restored.
-Unrelated custom bindings remain untouched.
-
-Legacy options `@ii_colon_binding`, `@ii_colon_binding_saved`, and per-session
-`@ii_dispatch_enabled` are cleared after successful installation.
-
-## Status Command
-
-`ii tmux status` is read-only:
-
-```text
-server: /tmp/tmux-1000/default
-configured: default | disabled | force
-command alias: installed | missing | stale | conflict
-command: ii
-helper: /absolute/path/to/src/zsh/script/ii-tmux-popup
-Prefix+: native or user-defined | legacy ii adapter
-```
-
-Status never installs, repairs, enables, disables, or migrates anything.
-Automatic repair occurs only while loading the plugin with integration enabled.
-
-## Failure Behavior
-
-- Failure to inspect or install the alias does not abort the rest of plugin
-  loading.
-- A missing or non-executable `src/zsh/script/ii-tmux-popup` helper leaves the alias
-  uninstalled.
-- A same-name conflict is preserved unless force mode is explicitly configured.
-- A disappeared target pane, buffer creation failure, paste failure, or final
-  Enter failure is reported in the popup.
-- The `-EE` popup remains visible when the helper exits unsuccessfully.
-
-## Regression Coverage
-
-The isolated tmux contracts are run with:
+After successful setup (including an exact existing match), ii restores the
+native command prompt only if the existing binding matches its old
+`ii pice`/`ii-tmux-pice` dispatcher signature. It removes global
+`@ii_colon_binding`, `@ii_colon_binding_saved`, and session `@ii_dispatch_enabled`
+options. Unrelated custom bindings are preserved.
 
 ```zsh
-make test-tmux-install
-make test-tmux-status
-make test-tmux-popup
-make test-tmux-popup-interactive
-make test-payload-input-usage-tmux
+ii tmux status
 ```
 
-Together they verify:
-
-- native binding preservation;
-- unused-index installation;
-- repeated idempotent loads;
-- read-only status;
-- same-name conflict preservation;
-- force replacement;
-- migration from the legacy Prefix adapter.
-
-Popup transport, pane identity, streamed input, and interactive cancellation
-are covered by the popup and payload-input contracts above. Combo workflow
-domain and selector behavior are covered by Go tests under `src/go/`.
+Status reports server socket, configured default/disabled/force mode, alias
+installed/missing/stale/conflict state, command name, helper and Prefix binding
+classification. Calling status is read-only; loading the plugin beforehand
+can already have performed setup. Tests are mapped in [testing.md](testing.md).

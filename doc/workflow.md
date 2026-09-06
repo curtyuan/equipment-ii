@@ -1,129 +1,96 @@
-# Executable Combo Workflows
+# Executable workflows
 
-Combo workflows are stored payloads that opt into Go-owned multi-pane execution
-with `# flow: 1`. Files without that marker remain ordinary Zsh payloads.
+A selected stored payload with canonical `# flow: 1` enters the Go helper.
+The [stored format](payload-schema.md) owns parser rules and the classification
+caveat; [payload actions](payloads.md) owns public selection syntax.
 
-## Ownership
+## Entry and rendering
 
-- Zsh selects the payload, renders ordinary payloads, asks for combo execution
-  confirmation, and launches one internal `ii-go` command.
-- Go parses opted-in workflows, resolves lanes, presents pane assignment,
-  renders stages from tmux-session variables, and sends confirmed stages.
-- Tmux supplies session variables, pane identity, assignment memory, and literal
-  buffer transport.
+| Public selection | Internal operation |
+| --- | --- |
+| Enter in `ii p` | `__combo-render PATH` |
+| `y`, or Enter in `ii pc` | `__combo-copy PATH CLIPBOARD` |
+| `e`, or Enter in `ii pe` | Zsh launch confirmation, popup `__combo-run` |
+| Enter in `ii pce` | Same execution with stage copying enabled |
 
-The Go helper exposes only `__combo-render`, `__combo-copy`, and `__combo-run`.
-There is no public workflow command or background process.
+Render and copy invoke the helper directly. Execution asks
+`Execute this combo workflow? [y/N]`; only `y`/`Y` opens the popup. Zsh passes
+relative path, origin pane, session, copy flag and resolved clipboard policy.
+The helper reads the payload, validates it, and renders each stage using a
+snapshot of session `ii_*` values. Shell-local overrides are not used and
+values are not re-rendered between stages.
 
-## File Format
+Ordinary templates execute in the calling Zsh. Workflows send stages to assigned
+panes and never evaluate a flattened multi-lane body in the caller. Workflow
+`-o` currently has no effect.
 
-```text
-# description: Kali sends a file to a target
-# flow: 1
-# note: The target must already have powercat.
+## Copy behavior
 
-# stage: powershell | Receive file
-# lane: remote-transfer
-# advance: confirm
-powercat -l -p $rport -of "${file:t}"
+Copy does not assign or send to panes. Stage 1 copies immediately after the
+selection action; each later stage waits for `y`/`Y`. Each copy replaces the
+clipboard, so the operator should paste the previous stage before proceeding.
+Other keys abort with status 1. Clipboard failure stops copy-only operation.
 
-# stage: zsh | Send file
-# lane: kali-transfer
-# advance: confirm
-nc -q 0 $rhost $rport < $file
-```
+During copy-and-execute, every stage first receives execution confirmation.
+A clipboard failure is reported but does not prevent sending the confirmed
+stage to its pane.
 
-Rules:
+## Pane assignment
 
-- `# flow: 1` appears exactly once before the first stage.
-- A stage begins with `# stage: SHELL | TITLE`.
-- `# lane: kali-NAME|remote-NAME` immediately follows the stage header.
-- `# advance: confirm` immediately follows the lane.
-- Every stage has a non-empty body.
-- At most three distinct complete lane names are accepted.
-- Repeated complete lane names reuse the same pane.
-- Invalid opted-in files fail with source-line information and never fall back
-  to ordinary execution.
+The helper verifies its origin against the passed pane and session, loads panes
+in that session and reads session option `@ii_workflow_lane_bindings`. Each full
+lane name is assigned to a distinct pane. One window's spatial layout is shown
+at a time; panes in other windows of the same session can also be assigned.
 
-`# description:` is optional first-line display metadata. Repeated `# note:`
-lines before the first stage are optional operator notes. Payload command text
-remains plain text; Markdown fences are not supported.
+| Key | Action |
+| --- | --- |
+| `j` / `l` | Next pane |
+| `k` / `h` | Previous pane |
+| `[` / `]` | Previous / next window |
+| `1` / `2` / `3` | Activate that lane ordinal and assign the cursor pane |
+| Space | Toggle the active lane on the cursor pane |
+| Enter | Accept only a complete, distinct assignment |
+| `q` / Esc | Abort without sending stages |
 
-## Rendering
+The implementation handles these character keys; arrow navigation is not a
+maintained selector contract. Assigning an occupied pane swaps bindings.
+Initial suggestions use valid remembered bindings, then role hints, then
+available panes. They are advisory. Full-name bindings are saved when assignment
+is accepted, even if execution is subsequently cancelled.
 
-Each stage is rendered independently. Lowercase `%name%`, `$name`, `${name}`,
-and `${name:t}` placeholders use tmux-session `ii_` variables. Uppercase and
-legacy `II_NAME` tokens remain unchanged. Missing lowercase values remain
-visible and are reported before confirmation.
+## Stage execution
 
-Ordinary payload rendering may use current-shell values first. Combo execution
-does not inherit the originating shell's local values because it runs in an
-isolated popup.
+The stage screen shows index/count, lane, pane identity, shell/title metadata,
+foreground command, notes and rendered text. Missing variables are reported.
+Every stage requires `y`/`Y`; Enter does not authorize a send. Later prompts
+also ask whether the previous stage is ready. This is operator confirmation,
+not process-completion detection.
 
-## Entry and Actions
+After confirmation, the coordinator validates every lane target: a pane must
+still exist, be alive, belong to the pinned session and remain distinct. The
+transport rechecks the target, loads literal text through a named tmux buffer,
+pastes with deletion, then sends one Enter. A changed pane title, foreground
+command or layout does not itself invalidate identity.
 
-The stored-payload selector determines the selected file. Keywords only seed
-the selector query.
+Missing/changed panes, rejected confirmation or transport failure stop pending
+stages without selecting replacement targets. Already sent stages are not
+rolled back. A paste can succeed before a final Enter fails; inspect the pane
+before retrying. `workflow completed: N stage(s) sent` means transport completed,
+not that the commands succeeded or exited.
 
-- Enter renders a selected workflow.
-- `ii pc` or copy mode copies confirmed stages in file order.
-- `e`, `ii pe`, or execute mode asks for workflow confirmation and opens the
-  Go-owned popup.
-- `ii pce` enables copy during confirmed workflow execution.
+## Maintenance map
 
-Non-workflow payload execution remains current-shell Zsh `eval` behavior.
+| Area | Source |
+| --- | --- |
+| Public handoff and popup launch | [ordinary_payload_render.zsh](../src/zsh/lib/ordinary_payload_render.zsh) |
+| CLI, render snapshot, copy | [workflow.go](../src/go/internal/cli/workflow.go), [presentation.go](../src/go/internal/cli/presentation.go) |
+| Assignment/coordinator | [workflow_assignment.go](../src/go/internal/payload/workflow_assignment.go), [workflow_session.go](../src/go/internal/payload/workflow_session.go) |
+| Ordered stage loop | [workflow_runner.go](../src/go/internal/payload/workflow_runner.go) |
+| Selector and prompts | [terminal/](../src/go/internal/terminal/) |
+| Memory, panes and literal send | [tmux adapter](../src/go/internal/adapter/tmux/) |
 
-## Lane Assignment
-
-Every distinct lane is assigned to one distinct pane in the current tmux
-session. The selector displays one window's spatial pane layout at a time.
-
-- Arrow/navigation keys move through panes.
-- Space assigns or clears the active lane.
-- `1`, `2`, and `3` assign the corresponding lane ordinal.
-- Assigning an occupied pane swaps assignments.
-- Enter accepts only a complete, distinct assignment.
-- Escape or `q` aborts without sending input.
-
-Initial suggestions prefer valid remembered assignments, then role-based pane
-hints, then remaining panes. Detection is advisory and never authorizes
-execution. Confirmed complete-lane bindings are remembered in the current tmux
-session and remain editable on later runs.
-
-## Execution Safety
-
-All pane IDs are pinned before stage execution. Before every send, Go verifies
-that the pane still exists in the pinned session and does not alias another
-lane. Pane title, foreground command, layout, and visible content may change
-without invalidating the identity.
-
-Each `# advance: confirm` prompt authorizes one stage. Confirmation for a later
-stage also records that the operator considers the previous stage ready; it
-does not prove process completion.
-
-Stage text is transported literally through a temporary tmux buffer, followed
-by one Enter. It is never interpolated into a `tmux send-keys` command. A pane
-identity change, buffer failure, rejected confirmation, or unavailable tmux
-session aborts pending stages without choosing a replacement pane.
-
-## Implementation Map
-
-```text
-src/zsh/lib/ordinary_payload.zsh          Zsh selection and combo handoff
-src/zsh/lib/ordinary_payload_render.zsh   shared rendering contract
-src/go/internal/payload/             parser, assignments, runner
-src/go/internal/terminal/            pane selector and confirmation UI
-src/go/internal/adapter/tmux/         panes, memory, literal transport
-src/go/internal/adapter/clipboard/    combo copy transport
-src/go/internal/cli/                  internal ii-go entrypoints
-```
-
-Automated coverage is described in [testing.md](testing.md). The exact stored
-payload schema is described in [payload-schema.md](payload-schema.md).
-
-## Deferred Ideas
-
-Automatic completion detection, conditional branching, rollback, retries,
-parallel stages, and control-key stages are not implemented. Adding any of
-them requires a new explicit payload schema rather than inference from command
-text or captured pane output.
+Go unit tests cover parser, assignments, runner, terminal and adapter behavior;
+Zsh routing/launch contracts cover the boundary with mocks. Neither alone proves
+remote-shell readiness. See [testing.md](testing.md). Automatic completion,
+branching, rollback, retries, parallel stages and control-key stages are not
+implemented.

@@ -89,6 +89,15 @@ the foreground, where DIR is the directory containing `lfile`; it serves that
 whole directory (with listing) until Ctrl-C. The filename in the URL is
 percent-encoded for space, `#`, `?`, and `&`.
 
+### Download (planned)
+
+`ii m fast-server download` runs `uploadserver` on Kali with the current working
+directory as the landing directory; the target POSTs its file to `/upload`
+(multipart field `files`). Name collisions use uploadserver's native
+auto-rename (`name (1).ext`, `name (2).ext`); no custom renaming is applied. The
+module resolves the binary through `command -v` with a `$HOME/.local/bin`
+fallback because that location is not on non-interactive PATHs.
+
 Sources: [fast-server module](../src/module/fast-server.zsh),
 [contract](../test/contract/fast-server).
 

@@ -1,0 +1,22 @@
+usage: ii m [NAME] [ARGS...]
+       ii m ls [PATTERN]
+       ii ml [PATTERN]
+
+Aliases:
+  module, ml
+
+Help:
+  ii help m
+  ii help module
+
+Loadable Zsh feature packages stored under II_MODULE_DIR (default ${II_ROOT}/module).
+Each module is one file named NAME.zsh whose first line is exactly
+"# ii-module: NAME" and which defines the entry function ii_module_NAME_run.
+Modules load lazily on first invocation and run in the calling shell, so
+variable, cwd, and function changes persist.
+
+ii m with no arguments prints this help. ii m ls or ii ml lists module names
+with their "# description:" text; PATTERN filters names case-insensitively.
+ii m NAME passes all remaining arguments to the module entry function.
+Unknown or malformed modules return status 2. The name ls is reserved for
+listing, and -h/--help are owned by ii help routing.

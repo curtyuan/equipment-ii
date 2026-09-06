@@ -34,6 +34,7 @@ source "${II_ZSH_ROOT}/lib/ordinary_payload_render.zsh"
 source "${II_ZSH_ROOT}/lib/ordinary_payload.zsh"
 source "${II_ZSH_ROOT}/lib/ordinary_web.zsh"
 source "${II_ZSH_ROOT}/lib/ordinary_tmux.zsh"
+source "${II_ZSH_ROOT}/lib/ordinary_module.zsh"
 source "${II_ZSH_ROOT}/lib/ordinary_help.zsh"
 source "${II_ZSH_ROOT}/lib/ordinary_runtime.zsh"
 

@@ -50,6 +50,7 @@ ii_zsh_help_topic() {
     interactive|i) topic=interactive ;;
     clip|clipboard) topic=clipboard ;;
     tmux) topic=tmux ;;
+    module|m|ml) topic=module ;;
     pc|payload-copy) topic=payload-copy ;;
     pe) topic=payload-execute ;;
     pce) topic=payload-copy-execute ;;

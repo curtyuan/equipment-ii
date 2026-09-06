@@ -1,0 +1,102 @@
+#!/usr/bin/env zsh
+set -eu
+
+root="${0:A:h:h:h}"
+tmp_dir="$(mktemp -d)"
+trap 'command rm -rf -- "$tmp_dir"' EXIT
+mkdir -p "${tmp_dir}/module"
+
+print -rl -- \
+  '# ii-module: alpha' \
+  '# description: First fixture module' \
+  'if [[ -n "${II_MODULE_SOURCE_LOG:-}" ]]; then print -r -- alpha >>"$II_MODULE_SOURCE_LOG"; fi' \
+  'ii_module_alpha_run() {' \
+  '  local a' \
+  '  print -r -- "alpha ran with $# args"' \
+  '  for a in "$@"; do print -r -- "arg: $a"; done' \
+  '  II_ALPHA_LOADED=1' \
+  '}' \
+  >"${tmp_dir}/module/alpha.zsh"
+
+print -rl -- \
+  '# ii-module: beta-tool' \
+  '# description: Second fixture module' \
+  'ii_module_beta_tool_run() { print -r -- "beta ran"; }' \
+  >"${tmp_dir}/module/beta-tool.zsh"
+
+print -rl -- \
+  '# ii-module: wrong-name' \
+  'ii_module_gamma_run() { :; }' \
+  >"${tmp_dir}/module/gamma.zsh"
+
+print -rl -- \
+  '# ii-module: delta' \
+  'ii_module_other_run() { :; }' \
+  >"${tmp_dir}/module/delta.zsh"
+
+print -r -- 'not a module' >"${tmp_dir}/module/notes.txt"
+print -r -- '# ii-module: hidden' >"${tmp_dir}/module/.hidden.zsh"
+
+export II_CONFIG_FILE=/dev/null
+export II_COLOR=never
+export NO_COLOR=1
+export II_MODULE_DIR="${tmp_dir}/module"
+source "${root}/src/zsh/ii.plugin.zsh"
+
+# Lazy load: no entry function exists before the first invocation.
+(( ! $+functions[ii_module_alpha_run] ))
+
+# No-argument help and the -h/--help routes print the same topic.
+ii m >"${tmp_dir}/help.out"
+grep -Fx 'usage: ii m [NAME] [ARGS...]' "${tmp_dir}/help.out"
+ii m -h >"${tmp_dir}/help-h.out"
+cmp -s "${tmp_dir}/help.out" "${tmp_dir}/help-h.out"
+ii m --help >"${tmp_dir}/help-long.out"
+cmp -s "${tmp_dir}/help.out" "${tmp_dir}/help-long.out"
+ii help m >"${tmp_dir}/help-topic.out"
+cmp -s "${tmp_dir}/help.out" "${tmp_dir}/help-topic.out"
+
+# Listing via ml and m ls; non-module and hidden files stay out.
+ii ml >"${tmp_dir}/list.out"
+grep -Fx 'alpha' "${tmp_dir}/list.out"
+grep -Fx 'First fixture module' "${tmp_dir}/list.out"
+grep -Fx 'beta-tool' "${tmp_dir}/list.out"
+grep -Fx 'Second fixture module' "${tmp_dir}/list.out"
+! grep -F 'notes' "${tmp_dir}/list.out"
+! grep -F 'hidden' "${tmp_dir}/list.out"
+ii m ls >"${tmp_dir}/list-alias.out"
+cmp -s "${tmp_dir}/list.out" "${tmp_dir}/list-alias.out"
+
+# PATTERN filters module names case-insensitively.
+ii ml BETA >"${tmp_dir}/filter.out"
+grep -Fx 'beta-tool' "${tmp_dir}/filter.out"
+! grep -Fx 'alpha' "${tmp_dir}/filter.out"
+
+# Invocation passes arguments through and runs in the calling shell.
+export II_MODULE_SOURCE_LOG="${tmp_dir}/sources.log"
+II_ALPHA_LOADED=''
+ii m alpha one two >"${tmp_dir}/invoke.out"
+grep -Fx 'alpha ran with 2 args' "${tmp_dir}/invoke.out"
+grep -Fx 'arg: one' "${tmp_dir}/invoke.out"
+grep -Fx 'arg: two' "${tmp_dir}/invoke.out"
+[[ "$II_ALPHA_LOADED" == 1 ]]
+(( $+functions[ii_module_alpha_run] ))
+
+# The module file is sourced once per shell.
+ii m alpha >"${tmp_dir}/invoke2.out"
+[[ "$(wc -l <"$II_MODULE_SOURCE_LOG")" == 1 ]]
+
+# Unknown, malformed-identity, and missing-entry modules fail with status 2.
+set +e
+ii m no-such >/dev/null 2>"${tmp_dir}/unknown.err"; unknown_status=$?
+ii m gamma >/dev/null 2>"${tmp_dir}/identity.err"; identity_status=$?
+ii m delta >/dev/null 2>"${tmp_dir}/entry.err"; entry_status=$?
+set -e
+[[ "$unknown_status" == 2 ]]
+grep -Fx 'ii: unknown module: no-such' "${tmp_dir}/unknown.err"
+[[ "$identity_status" == 2 ]]
+grep -Fx 'ii: invalid module identity: gamma' "${tmp_dir}/identity.err"
+[[ "$entry_status" == 2 ]]
+grep -Fx 'ii: module entry missing: delta' "${tmp_dir}/entry.err"
+
+print 'module framework contract passed'

@@ -17,6 +17,7 @@ typeset -gA II_ORDINARY_COMMAND_SPEC=(
   tmux-integration ii_zsh_cmd_tmux
   help-display ii_zsh_cmd_help
   web ii_zsh_cmd_web
+  module ii_zsh_cmd_module
 )
 
 ii_ordinary_resolve() {
@@ -97,6 +98,12 @@ ii_ordinary_resolve() {
       ;;
     tmux)
       [[ " $* " != *" -h "* && " $* " != *" --help "* ]] && print -r -- tmux-integration
+      ;;
+    ml)
+      [[ " $* " != *" -h "* && " $* " != *" --help "* ]] && print -r -- module
+      ;;
+    module|m)
+      [[ " $* " != *" -h "* && " $* " != *" --help "* ]] && print -r -- module
       ;;
     *) print -r -- help-display ;;
   esac

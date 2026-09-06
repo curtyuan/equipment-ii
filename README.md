@@ -125,6 +125,7 @@ See [doc/README.md](doc/README.md) for user and maintainer documentation.
 ## Source layout
 
 - `src/zsh/`: live Zsh public runtime and popup helper.
+- `src/module/`: bundled loadable Zsh feature packages (`ii m`).
 - `src/go/`: Go combo workflow helper.
 - `help/`: static public help text loaded by the Zsh runtime.
 - `test/contract/`: public Zsh and combo boundary contracts.

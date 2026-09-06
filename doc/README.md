@@ -1,30 +1,39 @@
-# Documentation
+# ii documentation
 
-The docs are split by audience and maintenance task.
-Deployment instructions live in the root [README.md](../README.md).
+Current implementation: **0.2.12**, reviewed against commit `0bbf103` on
+2026-09-06. Source code determines behavior; help text and tests are supporting
+contracts, and generated packages are build outputs. Start a new agent with
+[handoff.md](handoff.md).
 
-Root documentation describes the current runtime contract. Reviewed public
-results are stored in `help/` and `test/fixtures/` rather than generated from
-an older executable implementation.
+## Reading map
 
-## User Docs
-
-| File | Purpose |
+| Need | Document |
 | --- | --- |
-| [usage.md](usage.md) | Command behavior, variable state, interactive variables, payload rendering, and web-root helpers. |
-| [clipboard.md](clipboard.md) | Clipboard backend behavior, configuration, diagnostics, and VMware/Kali notes. |
-| [tmux-integration.md](tmux-integration.md) | Native `:ii` tmux command alias, popup execution, conflict policy, and status diagnostics. |
-| [payload-schema.md](payload-schema.md) | Payload file format, metadata, combo conventions, and renderable variables. |
-| [workflow.md](workflow.md) | Executable combo parser, lane selector, memory, safety, and tmux execution model. |
-| [conf/ii.conf](conf/ii.conf) | Example `ii` shell configuration. |
-| [conf/tmux.conf](conf/tmux.conf) | Minimal tmux clipboard configuration. |
+| Install or update the release package | [Root README](../README.md) |
+| Commands, variables, import/export, interactive editing | [usage.md](usage.md) |
+| Select, render, copy, execute, write files, use web helpers | [payloads.md](payloads.md) |
+| Load and invoke feature modules | [modules.md](modules.md) |
+| Author stored templates and understand token grammar | [payload-schema.md](payload-schema.md) |
+| Run and maintain multi-pane workflows | [workflow.md](workflow.md) |
+| Configure or diagnose clipboard transport | [clipboard.md](clipboard.md) |
+| Native tmux `:ii` alias and input popup | [tmux-integration.md](tmux-integration.md) |
+| Runtime ownership, configuration, source map | [architecture.md](architecture.md) |
+| Public help routing and maintenance | [help.md](help.md) |
+| Validation commands and coverage limits | [testing.md](testing.md) |
+| Package, version, release workflow | [release.md](release.md) |
+| Cross-repository context, current limitations, agent checklist | [handoff.md](handoff.md) |
+| Shell configuration example | [conf/ii.conf](conf/ii.conf) |
+| Optional tmux clipboard configuration | [conf/tmux.conf](conf/tmux.conf) |
 
-## Maintainer Docs
+## Maintenance rules
 
-| File | Purpose |
-| --- | --- |
-| [architecture.md](architecture.md) | Current Zsh/tmux/Go ownership and invocation boundaries. |
-| [help.md](help.md) | Help output contract, per-feature registration, routing, and maintenance workflow. |
-| [testing.md](testing.md) | Syntax checks, smoke tests, and regression scenarios. |
-| [audit-v0.2.5.md](audit-v0.2.5.md) | Compatibility matrix and evidence for the v0.2.5 behavioral audit. |
-| [release.md](release.md) | Version bumping, package build output, and release tagging. |
+Each topic has one owning page; link to it instead of copying its full behavior
+into other pages. Record implementation limitations separately from intended
+future changes. Keep runtime examples consistent with the current dispatcher,
+not just `help/*.txt` or historical release notes.
+
+`asset/ii-icon2.png` is retained because the root README uses it. `conf/` holds
+examples, not configuration automatically installed by the package. Historical
+audit evidence remains in Git: the former `audit-v0.2.5.md` can be read at commit
+`62df861`; it is not a current compatibility guarantee. Do not add dated audit
+or planning files to the maintained reading map.

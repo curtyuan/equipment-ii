@@ -31,6 +31,7 @@ test-go
 test-payload-render-shared
 test-payload-routing
 test-module
+test-fast-server
 test-fzf-modes-tmux
 test-web-helpers
 test-combo-launch
@@ -54,6 +55,7 @@ a `build` prerequisite even when their current test path is ordinary Zsh.
 | `payload-render-shared` | `test-payload-render-shared` | Zsh ordinary/tmux modes against shared fixture, report color |
 | `payload-routing` | `test-payload-routing` | Ordinary actions and internal Go handoff using a fake helper |
 | `module` | `test-module` | Module help, listing, lazy load, argument passthrough, failure statuses |
+| `fast-server` | `test-fast-server` | fast-server upload: shell command blocks, port scan, variable resolution, picker with fake fzf/locate/python3 |
 | `fzf-modes-tmux` | `test-fzf-modes-tmux` | Real fzf normal/search/Escape behavior |
 | `web-helpers` | `test-web-helpers` | Web-root routing, links, inspection and containment |
 | `combo-launch` | `test-combo-launch` | Constructed popup command with one helper invocation; tmux is mocked |

@@ -2,8 +2,8 @@
 
 A module is a loadable Zsh feature package stored under `II_MODULE_DIR`,
 defaulting to `${II_ROOT}/module`. Modules are public commands owned by the Zsh
-runtime; this route never starts the Go combo helper. No bundled modules are
-shipped yet; the first module is in progress.
+runtime; this route never starts the Go combo helper. The first bundled module
+is [fast-server](#fast-server).
 
 ## Public interface
 
@@ -45,11 +45,59 @@ Persistent module state belongs in files under `$HOME/.config/ii/module/NAME/`,
 not in tmux session variables: session `ii_*` values are the shared operational
 store and are session-scoped, while module configuration is machine-local.
 
+## fast-server
+
+Fast HTTP file delivery. `upload` serves a Kali file and prints the target-side
+download command; `download` (target pushes a file to Kali) is reserved and not
+implemented yet.
+
+```text
+ii m fast-server upload --shell (cmd|powershell|bash) [--lfile PATH] [--rdir DIR] [--lport N]
+```
+
+`--shell` selects the target shell and is required. It chooses the printed
+command block, the default `rdir`, and the path-joining style:
+
+| Shell | Printed commands | Default rdir | RFILE join |
+| --- | --- | --- | --- |
+| `cmd` | certutil, bitsadmin, iwr (via powershell.exe), wget.exe, curl.exe | `%TEMP%` | backslash |
+| `powershell` | Invoke-WebRequest, curl.exe | `$env:temp` | backslash, PS-expanding double quotes |
+| `bash` | wget, curl | `/tmp` | forward slash |
+
+Variable resolution for `lfile`, `rdir`, and `lport` is explicit flag first,
+then the lowercase shell variable, then the live tmux `ii_` value. `lhost`
+resolves the same way and is required; a missing `lhost` fails before any port
+work. When `rdir` falls back to its shell default, an interactive shell prompts
+for confirmation (Enter accepts, typing replaces it); non-interactive shells use
+the resolved value without prompting.
+
+Port policy: an explicit `lport` is used as-is and fails if occupied or
+unbindable. Without one, ports 80 through 84 are probed in order with a real
+bind test; the first free port wins. If all five fail, upload reports each port's
+reason (in use / permission denied) and returns 1. Binding below 1024 requires
+root or `net.ipv4.ip_unprivileged_port_start` at or below the port.
+
+With no `lfile`, an fzf picker opens with two entry kinds: saved bins from
+`$HOME/.config/ii/module/fast-server/bins.tsv` (label and path, editable with
+`a` add / `e` edit path / `d` delete) and keywords defined in the module
+(`nc64`, `nc32`, `kerberoas`). Enter on a keyword runs `locate` over its pattern
+and opens a second fzf over the results; the selection becomes `lfile`. `locate`
+is a hard dependency for that path.
+
+The server is `python3 -m http.server PORT --bind 0.0.0.0 --directory DIR` in
+the foreground, where DIR is the directory containing `lfile`; it serves that
+whole directory (with listing) until Ctrl-C. The filename in the URL is
+percent-encoded for space, `#`, `?`, and `&`.
+
+Sources: [fast-server module](../src/module/fast-server.zsh),
+[contract](../test/contract/fast-server).
+
 ## Configuration
 
 | Setting | Default / effect |
 | --- | --- |
 | `II_MODULE_DIR` | `${II_ROOT}/module`; set before sourcing to use another root. The root is replaced, not merged with the bundled directory. |
+| `II_FS_STATE_DIR` | `$HOME/.config/ii/module/fast-server`; fast-server state (bins.tsv). Test hook. |
 
 Sources: [module framework](../src/zsh/lib/ordinary_module.zsh),
 [dispatch](../src/zsh/lib/ordinary_runtime.zsh),

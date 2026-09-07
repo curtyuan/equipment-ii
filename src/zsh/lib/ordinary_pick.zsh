@@ -1,0 +1,191 @@
+# Generic local-file picker shared by modules that let the operator choose a
+# local file: saved bins (per-namespace TSV, editable) plus keyword->locate
+# search, driven by fzf. Sourced into every ii shell; cheap until called.
+
+ii_pick_read_line() {
+  # Prompt for one line. Non-tty shells consume II_PICK_PROMPTS (newline-separated)
+  # so contracts can drive prompts deterministically without a terminal.
+  local prompt="$1" answer=''
+  REPLY=''
+  if [[ -n "${II_PICK_PROMPTS:-}" ]]; then
+    REPLY="${II_PICK_PROMPTS%%$'\n'*}"
+    if [[ "$II_PICK_PROMPTS" == *$'\n'* ]]; then II_PICK_PROMPTS="${II_PICK_PROMPTS#*$'\n'}"; else II_PICK_PROMPTS=''; fi
+    return 0
+  fi
+  if [[ -t 0 ]]; then
+    print -n -- "$prompt"
+    read -r answer || return 1
+  elif [[ -r /dev/tty && -w /dev/tty ]]; then
+    print -n -- "$prompt" >/dev/tty
+    read -r answer </dev/tty || return 1
+  else
+    return 1
+  fi
+  REPLY="$answer"
+}
+
+ii_pick_state_dir() {
+  # $1 = namespace; state lives under II_PICK_STATE_DIR (default ~/.config/ii/module).
+  local ns="$1"
+  REPLY="${II_PICK_STATE_DIR:-${HOME}/.config/ii/module}/${ns}"
+}
+
+ii_pick_bins_load() {
+  local state_dir bins_file line
+  typeset -g II_PICK_BINS_LINES=()
+  ii_pick_state_dir "$II_PICK_NAMESPACE"
+  state_dir="$REPLY"
+  bins_file="${state_dir}/bins.tsv"
+  if [[ -f "$bins_file" ]]; then
+    while IFS= read -r line; do
+      [[ -n "$line" ]] && II_PICK_BINS_LINES+=("$line")
+    done <"$bins_file"
+  fi
+}
+
+ii_pick_bins_save() {
+  local state_dir bins_file temp
+  ii_pick_state_dir "$II_PICK_NAMESPACE"
+  state_dir="$REPLY"
+  mkdir -p -- "$state_dir" || return 1
+  bins_file="${state_dir}/bins.tsv"
+  temp="$(mktemp "${state_dir}/.bins.XXXXXXXX")" || return 1
+  if (( ${#II_PICK_BINS_LINES} )); then
+    print -rl -- "${II_PICK_BINS_LINES[@]}" >"$temp" || { command rm -f -- "$temp"; return 1; }
+  else
+    : >"$temp" || { command rm -f -- "$temp"; return 1; }
+  fi
+  command mv -f -- "$temp" "$bins_file" || { command rm -f -- "$temp"; return 1; }
+}
+
+ii_pick_build_entries() {
+  # Entries are LABEL<TAB>KIND<TAB>DATA with KIND bin or kw. Keywords come from
+  # II_PICK_KEYWORDS (array of "label:pattern").
+  local bins_line label bin_path entry label_part pattern_part
+  typeset -g II_PICK_ENTRIES=()
+  for bins_line in "${II_PICK_BINS_LINES[@]}"; do
+    label="${bins_line%%$'\t'*}"
+    bin_path="${bins_line#*$'\t'}"
+    [[ -n "$label" && -n "$bin_path" ]] && II_PICK_ENTRIES+=("$label"$'\t'"bin"$'\t'"$bin_path")
+  done
+  for entry in "${II_PICK_KEYWORDS[@]}"; do
+    label_part="${entry%%:*}"
+    pattern_part="${entry#*:}"
+    [[ -n "$label_part" && -n "$pattern_part" ]] && II_PICK_ENTRIES+=("$label_part"$'\t'"kw"$'\t'"$pattern_part")
+  done
+}
+
+ii_zsh_pick_local_file() {
+  # Usage: ii_zsh_pick_local_file <namespace> [label:pattern ...]
+  # REPLY = selected path on success (0); returns 1 if cancelled or fzf is missing.
+  local ns="$1"; shift
+  typeset -g II_PICK_NAMESPACE="$ns"
+  typeset -g II_PICK_KEYWORDS=("$@")
+  local result action line label rest kind data new_label new_path other located selected
+  local -a entries=() result_lines=() updated=() remaining=()
+  (( $+commands[fzf] )) || { print -u2 -- 'ii: pick: required command not found: fzf'; return 1; }
+  ii_pick_bins_load
+  ii_pick_build_entries
+  entries=("${II_PICK_ENTRIES[@]}")
+  while true; do
+    result="$(printf '%s\n' "${entries[@]}" | \
+      fzf --sync --layout=reverse --prompt="ii ${ns} file> " \
+        --height='60%' --border \
+        --border-label=' Enter select | a add bin | e edit path | d delete | q quit ' \
+        $'--delimiter=\t' --with-nth=1 \
+        --expect=enter,a,e,d \
+        '--preview=cut -f2-' \
+        --footer='Enter select  a add bin  e edit path  d delete  q quit' --no-separator)" || return 1
+    [[ -n "$result" ]] || return 1
+    result_lines=("${(@f)result}")
+    if [[ "${result_lines[1]:-}" == (enter|a|e|d) ]]; then
+      action="${result_lines[1]}"
+      line="${result_lines[2]:-}"
+    else
+      action=enter
+      line="${result_lines[1]}"
+    fi
+    # Add needs no selection; every other action does.
+    [[ -z "$line" && "$action" != a ]] && return 1
+    label="${line%%$'\t'*}"
+    rest="${line#*$'\t'}"
+    kind="${rest%%$'\t'*}"
+    data="${rest#*$'\t'}"
+    case "$action" in
+      enter)
+        if [[ "$kind" == bin ]]; then
+          REPLY="$data"
+          return 0
+        fi
+        located="$(locate -- "$data" 2>/dev/null | head -n 500)" || true
+        if [[ -z "$located" ]]; then
+          print -u2 -- "ii: pick: locate found no matches for: $data"
+          continue
+        fi
+        selected="$(printf '%s\n' "$located" | \
+          fzf --sync --prompt='ii locate> ' --height='60%' --border)" || return 1
+        [[ -n "$selected" ]] || return 1
+        REPLY="$selected"
+        return 0
+        ;;
+      a)
+        if ii_pick_read_line 'new bin label> '; then
+          new_label="$REPLY"
+          if [[ -n "$new_label" ]] && ii_pick_read_line "path for $new_label> "; then
+            new_path="$REPLY"
+            if [[ -n "$new_path" ]]; then
+              II_PICK_BINS_LINES+=("$new_label"$'\t'"$new_path")
+              ii_pick_bins_save || return 1
+              ii_pick_build_entries
+              entries=("${II_PICK_ENTRIES[@]}")
+              continue
+            fi
+          fi
+        fi
+        print -u2 -- 'ii: pick: add cancelled'
+        continue
+        ;;
+      e)
+        if [[ "$kind" != bin ]]; then
+          print -u2 -- 'ii: pick: keywords are passed by the caller, not editable here'
+          continue
+        fi
+        if ii_pick_read_line "new path for $label [$data]> "; then
+          new_path="$REPLY"
+          if [[ -n "$new_path" ]]; then
+            updated=()
+            for other in "${II_PICK_BINS_LINES[@]}"; do
+              if [[ "${other%%$'\t'*}" == "$label" ]]; then
+                updated+=("$label"$'\t'"$new_path")
+              else
+                updated+=("$other")
+              fi
+            done
+            II_PICK_BINS_LINES=("${updated[@]}")
+            ii_pick_bins_save || return 1
+            ii_pick_build_entries
+            entries=("${II_PICK_ENTRIES[@]}")
+            continue
+          fi
+        fi
+        print -u2 -- 'ii: pick: edit cancelled'
+        continue
+        ;;
+      d)
+        if [[ "$kind" != bin ]]; then
+          print -u2 -- 'ii: pick: keywords are passed by the caller, not removable here'
+          continue
+        fi
+        remaining=()
+        for other in "${II_PICK_BINS_LINES[@]}"; do
+          [[ "${other%%$'\t'*}" == "$label" ]] || remaining+=("$other")
+        done
+        II_PICK_BINS_LINES=("${remaining[@]}")
+        ii_pick_bins_save || return 1
+        ii_pick_build_entries
+        entries=("${II_PICK_ENTRIES[@]}")
+        continue
+        ;;
+    esac
+  done
+}

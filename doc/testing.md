@@ -31,7 +31,8 @@ test-go
 test-payload-render-shared
 test-payload-routing
 test-module
-test-fast-server
+test-fast-http-cmdgen
+test-fast-nc-cmdgen
 test-fzf-modes-tmux
 test-web-helpers
 test-combo-launch
@@ -55,7 +56,8 @@ a `build` prerequisite even when their current test path is ordinary Zsh.
 | `payload-render-shared` | `test-payload-render-shared` | Zsh ordinary/tmux modes against shared fixture, report color |
 | `payload-routing` | `test-payload-routing` | Ordinary actions and internal Go handoff using a fake helper |
 | `module` | `test-module` | Module help, listing, lazy load, argument passthrough, failure statuses |
-| `fast-server` | `test-fast-server` | fast-server upload and download: per-shell command blocks, port scan, variable resolution, lfile picker; fake fzf/locate/python3/uploadserver |
+| `fast-http-cmdgen` | `test-fast-http-cmdgen` | HTTP cmdgen upload and download: per-shell command blocks, port scan 80-84, variable resolution, core lfile picker, ii-loot landing and --ldir; fake fzf/locate/python3/uploadserver |
+| `fast-nc-cmdgen` | `test-fast-nc-cmdgen` | nc cmdgen upload and download: per-shell target commands (powershell cmd /c wrap), non-contiguous port list, byte-count hint, ii-loot landing with (N) rename, picker; fake fzf/locate/python3/nc; both modules coexist in one shell |
 | `fzf-modes-tmux` | `test-fzf-modes-tmux` | Real fzf normal/search/Escape behavior |
 | `web-helpers` | `test-web-helpers` | Web-root routing, links, inspection and containment |
 | `combo-launch` | `test-combo-launch` | Constructed popup command with one helper invocation; tmux is mocked |
@@ -183,13 +185,17 @@ scp -r export/ii USER@HOST:~/path/to/iitest/ii
 
 Notes from manual testing:
 
-- Run `fast-server upload` in the **foreground** of a pane (watch the log, Ctrl-C
-  to stop). Backgrounding it with `&` suspends on the rdir confirmation prompt
-  (`suspended (tty input)`); add `</dev/null` or an explicit `--rdir` to run it
-  backgrounded.
-- `fast-server upload --lfile ./x` serves the **whole directory** containing `x`
-  (with listing). Test from a subdirectory that holds only delivery files, or use
-  an absolute path to a dedicated dir.
+- Run `fast-http-cmdgen upload` in the **foreground** of a pane (watch the log,
+  Ctrl-C to stop). Backgrounding it with `&` suspends on the rdir confirmation
+  prompt (`suspended (tty input)`); add `</dev/null` or an explicit `--rdir` to
+  run it backgrounded.
+- `fast-http-cmdgen upload --lfile ./x` serves the **whole directory** containing
+  `x` (with listing). Test from a subdirectory that holds only delivery files,
+  or use an absolute path to a dedicated dir.
+- `fast-nc-cmdgen` listeners are traditional netcat: full-duplex and no
+  auto-close after one direction finishes. End the transfer with Ctrl-C on either
+  side; compare the printed byte count against the target file size to verify
+  completeness.
 
 ## Verification for this documentation refresh
 

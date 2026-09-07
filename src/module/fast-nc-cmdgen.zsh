@@ -60,11 +60,13 @@ ii_fnc_pick_port() {
 ii_fnc_target_cmd() {
   # $1 shell_type, $2 nc_path, $3 lhost, $4 port, $5 fpath, $6 mode (out=target receives, in=target sends).
   # powershell wraps in cmd /c because PS 5.1 ">" is UTF-16 Out-File and "<" is unsupported.
+  # Download adds -q 0: traditional nc does not half-close on stdin EOF, so the
+  # sender must quit itself or both sides hang (verified on Kali nc v1.10).
   local shell_type="$1" nc_path="$2" lhost_val="$3" port="$4" fpath="$5" mode="$6" inner
   if [[ "$mode" == out ]]; then
     inner="${nc_path} ${lhost_val} ${port} > ${fpath}"
   else
-    inner="${nc_path} ${lhost_val} ${port} < ${fpath}"
+    inner="${nc_path} -q 0 ${lhost_val} ${port} < ${fpath}"
   fi
   case "$shell_type" in
     powershell) REPLY="cmd /c \"${inner}\"" ;;
@@ -197,8 +199,10 @@ ii_fnc_upload() {
 
   (( $+commands[nc] )) || { print -u2 -- 'ii: fast-nc-cmdgen: required command not found: nc'; return 1; }
   print -r -- ''
-  print -r -- "sending ${file_name} (${bytes} bytes) on 0.0.0.0:${port}; verify the target file is ${bytes} bytes, then Ctrl-C"
-  nc -l -p "$port" <"$lfile_val"
+  # -q 0: quit after the file is fully sent (stdin EOF); the target receiver
+  # exits on the resulting EOF. Ctrl-C aborts at any time.
+  print -r -- "sending ${file_name} (${bytes} bytes) on 0.0.0.0:${port}; listener auto-exits after transfer; verify the target file is ${bytes} bytes"
+  nc -l -p "$port" -q 0 <"$lfile_val"
 }
 
 ii_fnc_download() {
@@ -302,8 +306,10 @@ ii_fnc_download() {
 
   (( $+commands[nc] )) || { print -u2 -- 'ii: fast-nc-cmdgen: required command not found: nc'; return 1; }
   print -r -- ''
-  print -r -- "receiving ${base} into ${outfile} on 0.0.0.0:${port}; Ctrl-C when the sender finishes"
-  nc -l -p "$port" >"$outfile"
+  # The target command carries -q 0 so the sender quits after sending; this
+  # listener then exits on the resulting EOF. Ctrl-C aborts at any time.
+  print -r -- "receiving ${base} into ${outfile} on 0.0.0.0:${port}; both sides auto-exit when the transfer finishes"
+  nc -l -p "$port" -q 0 >"$outfile"
 }
 
 ii_module_fast_nc_cmdgen_run() {

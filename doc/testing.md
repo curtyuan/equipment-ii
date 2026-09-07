@@ -192,9 +192,9 @@ Notes from manual testing:
 - `fast-http-cmdgen upload --lfile ./x` serves the **whole directory** containing
   `x` (with listing). Test from a subdirectory that holds only delivery files,
   or use an absolute path to a dedicated dir.
-- `fast-nc-cmdgen` listeners are traditional netcat: full-duplex and no
-  auto-close after one direction finishes. End the transfer with Ctrl-C on either
-  side; compare the printed byte count against the target file size to verify
+- `fast-nc-cmdgen` listeners use `-q 0`, so both sides auto-exit when the
+  transfer finishes (verified on Kali nc v1.10); Ctrl-C aborts at any time.
+  Compare the printed byte count against the target file size to verify
   completeness.
 
 ## Verification for this documentation refresh

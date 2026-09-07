@@ -55,7 +55,7 @@ a `build` prerequisite even when their current test path is ordinary Zsh.
 | `payload-render-shared` | `test-payload-render-shared` | Zsh ordinary/tmux modes against shared fixture, report color |
 | `payload-routing` | `test-payload-routing` | Ordinary actions and internal Go handoff using a fake helper |
 | `module` | `test-module` | Module help, listing, lazy load, argument passthrough, failure statuses |
-| `fast-server` | `test-fast-server` | fast-server upload: shell command blocks, port scan, variable resolution, picker with fake fzf/locate/python3 |
+| `fast-server` | `test-fast-server` | fast-server upload and download: per-shell command blocks, port scan, variable resolution, lfile picker; fake fzf/locate/python3/uploadserver |
 | `fzf-modes-tmux` | `test-fzf-modes-tmux` | Real fzf normal/search/Escape behavior |
 | `web-helpers` | `test-web-helpers` | Web-root routing, links, inspection and containment |
 | `combo-launch` | `test-combo-launch` | Constructed popup command with one helper invocation; tmux is mocked |
@@ -114,6 +114,82 @@ Use [release.md](release.md) for a fresh `make` and package smoke. Do not rely
 on ignored `build/`/`export/` artifacts as current-source evidence. Packaging
 checks are separate from the harness, and a documentation-only review does not
 need `make clean` or regenerated exports.
+
+## Isolated manual test environment
+
+For hands-on testing of ii and its tmux integration without loading your global
+`~/.zshrc` (Antidote, other plugins, personal aliases), build a self-contained
+directory with two isolation layers:
+
+1. **Zsh config** — `ZDOTDIR` points at the test dir, so zsh reads its `.zshrc`
+   instead of `~/.zshrc`. Only ii is loaded.
+2. **tmux** — a dedicated tmux server on a private socket (`.tmux.sock`), so
+   aliases and session variables (`ii_*`) are separate from your everyday tmux.
+
+Layout:
+
+```text
+iitest/
+├── ii/          # full copy of export/ii (self-contained)
+├── .zshrc       # minimal config that loads ./ii/ii.plugin.zsh
+├── ii.conf      # ii's own config, selected via II_CONFIG_FILE
+├── enter        # create/reuse the iitest tmux session and attach
+└── leave        # kill the dedicated tmux server
+```
+
+`enter`:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+TESTDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOCKET="$TESTDIR/.tmux.sock"
+SESSION="iitest"
+if ! tmux -S "$SOCKET" has-session -t "$SESSION" 2>/dev/null; then
+  tmux -S "$SOCKET" new-session -d -s "$SESSION" -c "$TESTDIR" "ZDOTDIR=$TESTDIR exec zsh"
+fi
+tmux -S "$SOCKET" attach-session -t "$SESSION"
+```
+
+`leave`:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+TESTDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+tmux -S "$TESTDIR/.tmux.sock" kill-server 2>/dev/null || true
+rm -f "$TESTDIR/.tmux.sock"
+```
+
+`.zshrc`:
+
+```zsh
+_ii_test_dir="${${(%):-%x}:A:h}"
+export PATH="$HOME/.local/bin:$HOME/.fzf/bin:$PATH"
+export II_CONFIG_FILE="${II_CONFIG_FILE:-$_ii_test_dir/ii.conf}"
+source "$_ii_test_dir/ii/ii.plugin.zsh"
+unset _ii_test_dir
+setopt PROMPT_SUBST
+PROMPT='%F{cyan}[%n@iitest]%f %~ %# '
+```
+
+Populate and use:
+
+```zsh
+make -o build package
+scp -r export/ii USER@HOST:~/path/to/iitest/ii
+# on the host: cd iitest && ./enter   ... test ...   ./leave
+```
+
+Notes from manual testing:
+
+- Run `fast-server upload` in the **foreground** of a pane (watch the log, Ctrl-C
+  to stop). Backgrounding it with `&` suspends on the rdir confirmation prompt
+  (`suspended (tty input)`); add `</dev/null` or an explicit `--rdir` to run it
+  backgrounded.
+- `fast-server upload --lfile ./x` serves the **whole directory** containing `x`
+  (with listing). Test from a subdirectory that holds only delivery files, or use
+  an absolute path to a dedicated dir.
 
 ## Verification for this documentation refresh
 

@@ -33,7 +33,10 @@ and an executable `${II_ZSH_ROOT}/script/ii-tmux-popup`, scans all
 @ii_integration_marker = version=3 index=INDEX helper=ABSOLUTE_HELPER_PATH
 ```
 
-`version=3` is the integration schema, not product version `0.2.12`.
+`version=3` is the integration schema, not product version `0.2.12`. The plugin
+repairs a missing executable bit on that helper (and on `ii-go`) while sourcing,
+before this check runs; when repair is impossible, for example on a read-only
+install, the check fails with its notice.
 
 | Observed state | Source-time behavior |
 | --- | --- |

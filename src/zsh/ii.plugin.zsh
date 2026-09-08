@@ -11,6 +11,14 @@ else
 fi
 # Compatibility for existing configuration and scripts.
 typeset -g II_GO_ROOT="$II_ROOT"
+# Repair executable bits that permission-stripping transfers (rsync without
+# -p, zip extraction, Windows-side copies) drop from the packaged helpers.
+local ii_repair_file
+for ii_repair_file in "${II_ROOT}/ii-go" "${II_ZSH_ROOT}/script/ii-tmux-popup"; do
+  [[ -f "$ii_repair_file" && ! -x "$ii_repair_file" ]] || continue
+  chmod +x -- "$ii_repair_file" 2>/dev/null || true
+done
+unset ii_repair_file
 if [[ -z "${II_GO_BIN:-}" ]]; then
   if [[ -x "${II_ROOT}/ii-go" ]]; then
     typeset -g II_GO_BIN="${II_ROOT}/ii-go"

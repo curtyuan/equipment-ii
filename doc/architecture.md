@@ -80,6 +80,12 @@ above `src/zsh`. `II_ROOT` takes precedence over the compatibility `II_GO_ROOT`
 override, which is then assigned back to `II_ROOT`. `II_PLUGIN_DIR` also equals
 `II_ROOT`.
 
+Before resolving `II_GO_BIN`, the plugin repairs executable bits that
+permission-stripping transfers (rsync without `-p`, zip extraction,
+Windows-side copies) drop from `${II_ROOT}/ii-go` and
+`${II_ZSH_ROOT}/script/ii-tmux-popup`. A failed repair (for example a read-only
+install) leaves the existing runtime notices in place.
+
 Without `II_GO_BIN`, the plugin picks executable `${II_ROOT}/ii-go`, otherwise
 `${II_ROOT}/build/ii-go`. It sets the default payload/config paths, sources the
 readable configuration file, then loads all Zsh libraries and attempts tmux

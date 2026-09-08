@@ -24,6 +24,7 @@ export/ii/
   ii.plugin.zsh
   ii-go
   lib/ordinary_*.zsh
+  module/*.zsh
   script/ii-tmux-popup
   help/
   payloads/
@@ -32,8 +33,9 @@ export/ii/
   RELEASE
 ```
 
-Libraries come from the explicit `PACKAGE_LIBS` list. Payloads and help are
-copied from root directories, not another repo or old export. `RELEASE` contains
+Libraries come from the explicit `PACKAGE_LIBS` list. Modules are copied from
+`src/module/`. Payloads and help are copied from root directories, not another
+repo or old export. `RELEASE` contains
 product version, `runtime=zsh`, `combo_helper=ii-go`,
 `architecture=linux-amd64`, and `payload_data=root`.
 

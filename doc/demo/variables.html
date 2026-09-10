@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ii demo — Variables</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="../asset/ii-icon2.png" alt="" width="20" height="20">ii<span class="ver">v0.2.12</span></a>
+  <nav>
+    <a href="variables.html" class="active">Variables</a>
+    <a href="payloads.html">Payloads</a>
+    <a href="modules.html">Modules</a>
+    <a href="workflows.html">Workflows</a>
+    <a href="clipboard.html">Clipboard</a>
+    <a href="tmux-integration.html">tmux</a>
+  </nav>
+</header>
+<main>
+  <h1>Variables — tmux session 當共享變數存儲</h1>
+  <p class="lede">
+    沒有 daemon、沒有狀態檔：所有值存在<b>目前 tmux session</b> 環境（<code>ii_rhost</code> 等）。
+    <code>ii s</code> 寫入 store 並 export 到呼叫 shell；其他 shell 要 <code>ii l</code> 才會拿到。
+  </p>
+
+  <div class="demo" data-scene="vars">
+    <div class="demo-bar"><button class="replay" type="button">↻ 重播</button></div>
+    <div class="panes">
+      <div class="term">
+        <div class="term-bar"><span class="dots">● ● ●</span><span class="title">kali@attacker — zsh (tmux session: work)</span></div>
+        <pre class="term-body"></pre>
+      </div>
+    </div>
+  </div>
+
+  <h2>重點</h2>
+  <ul class="points">
+    <li><b>名稱正規化</b>：一律小寫；<code>r</code>→rhost、<code>l</code>→lhost、<code>d</code>→domain、<code>user</code>/<code>username</code>→usert、<code>passwd</code>/<code>password</code>→passt。自訂名稱須符合 <code>[a-z_][a-z0-9_]*</code>。</li>
+    <li><b>rhost 自動偵測 lhost</b>：明確設定非空 <code>rhost</code>/<code>rhosts</code> 時，用 <code>ip -4 -o addr show dev tun0</code>（介面可用 <code>II_AUTO_DETECT_LHOST_INTERFACE</code> 改、<code>II_AUTO_DETECT_LHOST=0</code> 關）；偵測失敗保留已設的 rhost。</li>
+    <li><b>匯入</b>：<code>ii ss NAME[,NAME...]</code>（從 shell 變數）、<code>ii sha</code>（只匯非空預設名）、<code>ii sf [PATH]</code>（dotenv 檔案，解析不 source）。</li>
+    <li><b>載入</b>：<code>ii l</code> 把非空存檔值 load 進本 shell；<code>ii la</code> 列出本 window 各 pane、選定後把字面 <code>ii l</code>+Enter 送過去（目前 pane 直接本地 load）。</li>
+    <li><b>讀取與複製</b>：<code>ii g FILTER</code>（<code>r</code>/<code>l</code>/<code>d</code> 展開為 rhost/lhost/domain）經 fzf 選定後<b>複製並印出</b>，不改變數；<code>ii gr</code>/<code>ii gl</code> 是快捷形式。</li>
+    <li><b>互動編輯</b>：<code>ii i</code> — fzf 選擇器，j/k 移動、/ 搜尋、i 編輯值、Enter 複製並關閉、y 複製繼續選、add new variable 行新增。</li>
+    <li><b>檔案輸出</b>：<code>ii vo [PATH]</code>（預設 <code>.env</code>）寫出可 source 的 dotenv；已存在時先 diff 再問 Y（更新+補缺）/ C（覆蓋管理名）/ N（取消），原子替換。</li>
+    <li><b>export 大小寫</b>：<code>II_EXPORT_CASE=lower|upper|both</code>（預設 lower）；<code>ii u NAME</code> 同時移除 tmux 條目與 shell 兩種大小寫形式，<code>ii u -a</code> 需 <code>y</code> 確認。</li>
+  </ul>
+
+  <p class="src">Owning doc：<a href="../usage.md">doc/usage.md</a> · 實作：<code>src/zsh/lib/ordinary_variables.zsh</code>、<code>ordinary_read.zsh</code>、<code>ordinary_get.zsh</code>、<code>ordinary_interactive.zsh</code></p>
+</main>
+<footer class="page-foot">equipment-ii demo · static build · no external dependencies</footer>
+<script src="assets/terminal.js"></script>
+<script>
+window.II_SCENES = window.II_SCENES || {};
+II_SCENES.vars = [
+  { k: 'cmd', s: 'ii s lhost 192.0.2.10' },
+  { k: 'out', s: 'lhost=192.0.2.10' },
+  { k: 'cmd', s: 'ii sr 203.0.113.50', d: 400 },
+  { k: 'out', s: 'rhost=203.0.113.50\nlhost has automatically sets as 10.8.0.2' },
+  { k: 'note', s: '設定 rhost 時自動從 tun0 偵測 lhost（ip -4 -o addr show）' },
+  { k: 'cmd', s: 'ii ls', d: 500 },
+  { k: 'out', s: '<span class="c-blue">lhost</span>\n10.8.0.2\n<span class="c-blue">rhost</span>\n203.0.113.50' },
+  { k: 'cmd', s: 'ii g r', d: 500 },
+  { k: 'note', s: 'fzf 選擇器（即使只有一筆也要 fzf）；Enter 接受 → 複製並印出，不改變數' },
+  { k: 'out', s: '203.0.113.50\nvalue copied successfully' },
+  { k: 'cmd', s: 'ii l', d: 600 },
+  { k: 'note', s: '把 session 裡所有非空 ii_* 值 load 進這個 shell；其他 pane 要各自 ii l（或 ii la 批量送）' }
+];
+</script>
+</body>
+</html>

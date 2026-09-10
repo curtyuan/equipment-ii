@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ii demo — Workflows</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="../asset/ii-icon2.png" alt="" width="20" height="20">ii<span class="ver">v0.2.12</span></a>
+  <nav>
+    <a href="variables.html">Variables</a>
+    <a href="payloads.html">Payloads</a>
+    <a href="modules.html">Modules</a>
+    <a href="workflows.html" class="active">Workflows</a>
+    <a href="clipboard.html">Clipboard</a>
+    <a href="tmux-integration.html">tmux</a>
+  </nav>
+</header>
+<main>
+  <h1>Workflows — 多 pane tmux 編排（Go helper）</h1>
+  <p class="lede">
+    帶正規 <code># flow: 1</code> 標記的<b>存檔 payload</b> 會進入 Go helper（<code>ii-go</code>）：
+    驗證、用 session <code>ii_*</code> 快照渲染每個 stage、把 stage 送到綁定的 pane。
+    普通模板仍在呼叫 shell 執行；workflow 絕不在 caller 評估 flatten 多 lane body。
+  </p>
+
+  <div class="demo" data-scene="flow">
+    <div class="demo-bar"><button class="replay" type="button">↻ 重播</button></div>
+    <div class="panes">
+      <div class="term">
+        <div class="term-bar"><span class="dots">● ● ●</span><span class="title">kali@attacker — zsh (tmux) · window: recon [2 panes]</span></div>
+        <pre class="term-body"></pre>
+      </div>
+    </div>
+  </div>
+
+  <h2>重點</h2>
+  <ul class="points">
+    <li><b>入口對照</b>：<code>ii p</code> Enter = render（<code>__combo-render</code>）· <code>ii pc</code> y/Enter = copy（<code>__combo-copy PATH CLIPBOARD</code>）· <code>ii pe</code> e/Enter = 啟動確認 + popup <code>__combo-run</code> · <code>ii pce</code> Enter = 同上但開 stage copy。</li>
+    <li><b>渲染快照</b>：helper 讀 payload、驗證、用 session <code>ii_*</code> 值快照渲染每個 stage；<b>不用 shell-local override</b>，stage 之間不重新渲染。Zsh 端的 flow 偵測器比 Go candidate 偵測窄（malformed marker 可能落回普通路徑）。</li>
+    <li><b>lane 綁定選擇器</b>：j/l 下一 pane、k/h 上一 pane、[/] 換 window、1/2/3 激活該 lane ordinal 並指派游標 pane、Space toggle、Enter 只接受<b>完整且互異</b>的指派、q/Esc 中止。初始建議來自已存綁定 → role hint → 空 pane（僅參考）；指派佔用中的 pane 會換綁。</li>
+    <li><b>copy 模型</b>：stage 1 在選擇動作後立即複製，之後每個 stage 等 <code>y</code>/<code>Y</code>；每次 copy 都<b>替換</b>剪貼簿 → 先貼上一個再繼續。copy-only 時 clipboard 失敗會停。</li>
+    <li><b>確認模型</b>：啟動與每個 stage 發送都是 <code>[y/N]</code>（只有 y/Y）；copy+execute 時每 stage 先過執行確認，clipboard 失敗只報告、不擋已確認的 stage 發送。綁定在指派接受時就存進 session option <code>@ii_workflow_lane_bindings</code>（即使之後取消執行）。</li>
+    <li><b>已知限制</b>：workflow 的 <code>-o</code> 被解析但忽略（不寫 workflow 檔）；source preview 用 <code>cat</code>、不是驗證；首次 copy 沒有第二次 prompt（stage 2 起才有）。</li>
+  </ul>
+
+  <p class="src">Owning doc：<a href="../workflow.md">doc/workflow.md</a> · schema：<a href="../payload-schema.md">doc/payload-schema.md</a> · 實作：<code>src/go/internal/cli/</code> + <code>src/go/internal/payload/workflow_*.go</code></p>
+</main>
+<footer class="page-foot">equipment-ii demo · static build · no external dependencies</footer>
+<script src="assets/terminal.js"></script>
+<script>
+window.II_SCENES = window.II_SCENES || {};
+
+II_SCENES.flow = [
+  { k: 'cmd', s: 'ii pe recon' },
+  { k: 'note', s: '選中的存檔 payload 帶 "# flow: 1" → Go helper (ii-go) 接管，不在 caller shell 執行' },
+  { k: 'out', s: 'Execute this combo workflow? [y/N] ', d: 300 },
+  { k: 'note', s: 'y（只有 y/Y 會開 popup；Enter 不算）' },
+  { k: 'out', s: '<span class="c-purple">lane assignment</span>  <span class="c-dim">j/k/h/l move · Space toggle · 1/2/3 assign ordinal · Enter accept · q abort</span>' },
+  { k: 'out', s: '<span class="c-green">❯</span> pane %0  kali-main       → <span class="c-blue">lane 1</span>  <span class="c-dim">[Space] assigned</span>\n  pane %1  target-shell    → <span class="c-blue">lane 2</span>  <span class="c-dim">[Space] assigned</span>' },
+  { k: 'note', s: 'Enter 只接受完整且互異的指派；綁定存入 @ii_workflow_lane_bindings（即使之後取消也存）' },
+  { k: 'out', s: 'stage 1/3 → pane %0 <span class="c-green">sent</span>', d: 400 },
+  { k: 'out', s: 'stage 2/3 → pane %1 <span class="c-green">sent</span>' },
+  { k: 'out', s: 'stage 3/3 → pane %0 <span class="c-green">sent</span>' },
+  { k: 'note', s: '所有 stage 用同一份 session ii_* 快照渲染；shell-local override 不生效' }
+];
+</script>
+</body>
+</html>

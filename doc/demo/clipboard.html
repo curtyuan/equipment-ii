@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ii demo — Clipboard</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="../asset/ii-icon2.png" alt="" width="20" height="20">ii<span class="ver">v0.2.12</span></a>
+  <nav>
+    <a href="variables.html">Variables</a>
+    <a href="payloads.html">Payloads</a>
+    <a href="modules.html">Modules</a>
+    <a href="workflows.html">Workflows</a>
+    <a href="clipboard.html" class="active">Clipboard</a>
+    <a href="tmux-integration.html">tmux</a>
+  </nav>
+</header>
+<main>
+  <h1>Clipboard — 剪貼簿傳輸鏈</h1>
+  <p class="lede">
+    ii 只負責把渲染好的 bytes 餵給選定的 transport；終端機/SSH/VM host 端的交付是外部的事。
+    policy 分 <b>auto</b>（依環境偵測）與<b>明確 backend</b>；自訂 pipeline 用 <code>II_CLIP_CMD</code>。
+  </p>
+
+  <div class="demo" data-scene="clip">
+    <div class="demo-bar"><button class="replay" type="button">↻ 重播</button></div>
+    <div class="panes">
+      <div class="term">
+        <div class="term-bar"><span class="dots">● ● ●</span><span class="title">kali@attacker — zsh (tmux, local, no DISPLAY)</span></div>
+        <pre class="term-body"></pre>
+      </div>
+    </div>
+  </div>
+
+  <h2>auto 偵測順序</h2>
+  <table class="kv">
+    <tr><th>#</th><th>條件</th><th>backend</th></tr>
+    <tr><td>1</td><td>SSH context + base64</td><td><code>osc52</code></td></tr>
+    <tr><td>2</td><td>tmux + DISPLAY + xclip</td><td><code>xclip-both</code></td></tr>
+    <tr><td>3</td><td>tmux + base64</td><td><code>osc52</code></td></tr>
+    <tr><td>4</td><td>依序：clip.exe → wl-copy → xclip → xsel → pbcopy</td><td>該命令</td></tr>
+    <tr><td>5</td><td>tmux（最後手段）</td><td><code>tmux</code> buffer only</td></tr>
+  </table>
+
+  <h2>重點</h2>
+  <ul class="points">
+    <li><b>backend 行為</b>：<code>tmux</code>=<code>load-buffer -</code> · <code>osc52</code>=先試 <code>load-buffer -w -</code>、再 buffer-only、都失敗才發 base64 OSC52（tmux 外直接寫 <code>/dev/tty</code> 或 stdout）· <code>xclip-both</code>=primary + clipboard 兩路 · 其餘 pipe bytes 到命令。</li>
+    <li><b>設定</b>：<code>ii clip backend [auto|BACKEND]</code>（需 tmux）；設明確 backend 會 export 進本 shell、寫入 session、並<b>清掉 <code>II_CLIP_CMD</code></b>。穩定配置建議放 <code>II_CLIP_BACKEND</code>（見 <a href="../conf/ii.conf">conf/ii.conf</a>）。</li>
+    <li><b>自訂 pipeline</b>：<code>II_CLIP_CMD</code> 搭配<b>未設</b>的 <code>II_CLIP_BACKEND</code> → bytes pipe 到 <code>sh -c "$II_CLIP_CMD"</code>；字面值 <code>osc52</code> 走普通 OSC52 helper。contract 測試就用 <code>II_CLIP_CMD="cat &gt; file"</code> 捕捉內容。</li>
+    <li><b>診斷</b>：<code>ii clip doctor</code> 互動式逐 transport 試複製；<code>ii clip backend</code> 印出目前 effective backend（自訂時是 <code>cmd:&lt;command&gt;</code>）。</li>
+    <li><b>失敗語意</b>：copy-only 動作失敗會停（rc 1）；copy+execute 失敗只報告、繼續執行；<code>ii g</code> 的複製失敗<b>不算失敗狀態</b>（仍印出值，訊息 <i>value selected; clipboard copy failed</i>）。module 的 <code>--pic</code> 複製失敗會把指令印出來當 fallback。</li>
+    <li><b>route 差異（已知）</b>：<code>auto</code> + 自訂 command 時，普通 copy 與 effective-backend/combo handoff 的解析路徑不同——配置跨 route 行為時以 <a href="../clipboard.md">clipboard.md</a> 為準。</li>
+  </ul>
+
+  <p class="src">Owning doc：<a href="../clipboard.md">doc/clipboard.md</a> · 實作：<code>src/zsh/lib/ordinary_clipboard.zsh</code>（Go 端 <code>src/go/internal/adapter/clipboard/</code>）</p>
+</main>
+<footer class="page-foot">equipment-ii demo · static build · no external dependencies</footer>
+<script src="assets/terminal.js"></script>
+<script>
+window.II_SCENES = window.II_SCENES || {};
+
+II_SCENES.clip = [
+  { k: 'cmd', s: 'ii clip backend' },
+  { k: 'out', s: '<span class="c-green">osc52</span>' },
+  { k: 'note', s: 'auto policy：local tmux + base64 → osc52（SSH 環境也是 osc52；有 DISPLAY+xclip 才是 xclip-both）' },
+  { k: 'cmd', s: 'ii clip backend tmux', d: 500 },
+  { k: 'out', s: '<span class="c-green">tmux</span>' },
+  { k: 'note', s: '明確設定 → export 進本 shell + 寫入 session，並清掉 II_CLIP_CMD' },
+  { k: 'cmd', s: 'ii g r', d: 500 },
+  { k: 'out', s: '203.0.113.50\nvalue copied successfully' },
+  { k: 'note', s: 'bytes pipe 到 effective transport（tmux load-buffer -）；自訂 pipeline = sh -c "$II_CLIP_CMD"' }
+];
+</script>
+</body>
+</html>

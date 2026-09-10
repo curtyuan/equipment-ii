@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ii demo — tmux Integration</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="../asset/ii-icon2.png" alt="" width="20" height="20">ii<span class="ver">v0.2.12</span></a>
+  <nav>
+    <a href="variables.html">Variables</a>
+    <a href="payloads.html">Payloads</a>
+    <a href="modules.html">Modules</a>
+    <a href="workflows.html">Workflows</a>
+    <a href="clipboard.html">Clipboard</a>
+    <a href="tmux-integration.html" class="active">tmux</a>
+  </nav>
+</header>
+<main>
+  <h1>tmux Integration — 原生 <code>:ii</code> popup</h1>
+  <p class="lede">
+    在 tmux 內 source ii 會安裝<b>server-level 原生 command alias</b> <code>ii</code>：
+    <code>Prefix + :</code> 後輸入 <code>ii</code> 即開 Zsh input popup（90%×90%，cwd = pane path）。
+    Popup 用和 shell <code>ii pie</code> 相同的輸入編輯器，但<b>只解析 session 變數</b>、
+    送到來源 pane（不在 popup 內 eval）、需要 <code>y</code> 確認、從不複製。
+  </p>
+
+  <div class="demo" data-scene="tmux">
+    <div class="demo-bar"><button class="replay" type="button">↻ 重播</button></div>
+    <div class="panes">
+      <div class="term">
+        <div class="term-bar"><span class="dots">● ● ●</span><span class="title">kali@attacker — zsh (tmux)</span></div>
+        <pre class="term-body"></pre>
+      </div>
+    </div>
+  </div>
+
+  <h2>安裝 / 刷新規則（source 時）</h2>
+  <table class="kv">
+    <tr><th>觀察到的狀態</th><th>行為</th></tr>
+    <tr><td>tmux 外、或 integration disabled</td><td>skip</td></tr>
+    <tr><td>marker 與生成的 alias 完全一致</td><td>保留 alias；做 legacy cleanup</td></tr>
+    <tr><td>沒有名為 <code>ii</code> 的 alias</td><td>從 index 100 起找第一個空位安裝</td></tr>
+    <tr><td>marker index 上的 alias 被認出是 legacy ii-owned</td><td>以目前 helper 取代</td></tr>
+    <tr><td>其他 <code>ii</code> alias + force=1</td><td>在原 index 取代</td></tr>
+    <tr><td>其他 <code>ii</code> alias、無 force</td><td>保留；每個 schema/helper 只發一次 conflict notice</td></tr>
+  </table>
+
+  <h2>重點</h2>
+  <ul class="points">
+    <li><b>兩個入口不等價</b>：popup 只解析 session <code>ii_*</code>、送 pane、要 <code>y</code>、不 copy；shell <code>ii pie</code> 用當前 shell 渲染/eval、Enter 也算接受。</li>
+    <li><b>配置</b>：<code>II_TMUX_INTEGRATION=0</code> 跳過 setup（<b>不會移除已裝的 alias</b>）；<code>II_TMUX_INTEGRATION_FORCE=1</code> 才取代衝突的 <code>ii</code> alias；都要在 load 前設。alias 是 server-wide，session 變數是 session-scoped。</li>
+    <li><b>marker</b>：<code>@ii_integration_marker = version=3 index=N helper=ABS_PATH</code>——<code>version=3</code> 是整合 schema 版本，不是產品版本。ownership 偵認 legacy 字串 <code>__tmux_popup</code>/<code>ii-tmux-input</code>/<code>ii-tmux-pice</code>，但<b>不</b>認「用目前名稱的過期 alias」→ 可能顯示 <code>conflict</code> 而不自動刷新；先看 <code>ii tmux status</code>，確定要換才 force。</li>
+    <li><b>popup 發送路徑</b>：驗證 pane ID + pinned session + alive → body bytes 載入 named buffer → paste（buffer 用完即刪）→ 一個最終 Enter；payload bytes 不出現在 <code>send-keys</code> 參數裡。<code>-EE</code> 讓失敗的 popup 保持可見。pane identity 檢查不代表 prompt ready。</li>
+    <li><b>legacy migration</b>：只有當既有 binding 符合舊 <code>ii pice</code>/<code>ii-tmux-pice</code> dispatcher signature 才還原原生 command prompt；移除 global <code>@ii_colon_binding*</code> 與 session <code>@ii_dispatch_enabled</code>，不碰無關的自訂 binding。</li>
+    <li><b>+x self-heal</b>：source 時先修復 helper（及 <code>ii-go</code>）被 permission-stripping 傳輸丟掉的 executable bit；修不了（唯讀安裝）才讓檢查失敗並提示。</li>
+  </ul>
+
+  <p class="src">Owning doc：<a href="../tmux-integration.md">doc/tmux-integration.md</a> · 實作：<code>src/zsh/lib/ordinary_tmux.zsh</code> + <code>src/zsh/script/ii-tmux-popup</code></p>
+</main>
+<footer class="page-foot">equipment-ii demo · static build · no external dependencies</footer>
+<script src="assets/terminal.js"></script>
+<script>
+window.II_SCENES = window.II_SCENES || {};
+
+II_SCENES.tmux = [
+  { k: 'cmd', s: 'ii tmux status' },
+  { k: 'out', s: 'server: /tmp/tmux-1000/default\nconfigured: default\ncommand alias: <span class="c-green">installed</span>\ncommand: ii\nhelper: ~/.local/share/ii/script/ii-tmux-popup\nPrefix+: native or user-defined' },
+  { k: 'note', s: 'read-only；alias state = installed | missing | stale | conflict（marker @ii_integration_marker version=3）' },
+  { k: 'cmd', s: ':ii', d: 600 },
+  { k: 'note', s: 'Prefix + : 輸入 ii → display-popup -EE 90%×90%，cwd = pane path；Zsh runtime（不是 Go helper）' },
+  { k: 'out', s: '<span class="c-dim">target %3 (window 2: recon) · fg zsh</span>' },
+  { k: 'out', s: '<span class="c-green">rhost</span> used from ii: 203.0.113.50' },
+  { k: 'out', s: '' },
+  { k: 'out', s: '----------------------------------------' },
+  { k: 'out', s: 'echo pwned @ <span class="c-blue">203.0.113.50</span>' },
+  { k: 'out', s: 'Send and execute? [y/N] ', d: 400 },
+  { k: 'note', s: '只有 y/Y；named buffer paste + 一個最終 Enter 送進來源 pane（bytes 不在 send-keys 參數裡）' }
+];
+</script>
+</body>
+</html>

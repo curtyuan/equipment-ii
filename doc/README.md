@@ -1,9 +1,10 @@
 # ii documentation
 
-Current implementation: **0.2.12**, reviewed against commit `0bbf103` on
-2026-09-06. Source code determines behavior; help text and tests are supporting
-contracts, and generated packages are build outputs. Start a new agent with
-[handoff.md](handoff.md).
+Current implementation: **0.2.12** at commit `bd8c015`, reviewed on 2026-09-09,
+plus uncommitted module work adding `--pic` method picking to both bundled
+modules and `--connect` (TLKC) standby transfer to fast-nc-cmdgen. Source code
+determines behavior; help text and tests are supporting contracts, and generated
+packages are build outputs. Start a new agent with [handoff.md](handoff.md).
 
 ## Reading map
 
@@ -22,6 +23,7 @@ contracts, and generated packages are build outputs. Start a new agent with
 | Validation commands and coverage limits | [testing.md](testing.md) |
 | Package, version, release workflow | [release.md](release.md) |
 | Cross-repository context, current limitations, agent checklist | [handoff.md](handoff.md) |
+| Interactive static feature demos (open in a browser) | [demo/index.html](demo/index.html) |
 | Shell configuration example | [conf/ii.conf](conf/ii.conf) |
 | Optional tmux clipboard configuration | [conf/tmux.conf](conf/tmux.conf) |
 

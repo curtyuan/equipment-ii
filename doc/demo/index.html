@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ii demo — 功能圖示</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html"><img src="../asset/ii-icon2.png" alt="" width="20" height="20">ii<span class="ver">v0.2.12</span></a>
+  <nav>
+    <a href="variables.html">Variables</a>
+    <a href="payloads.html">Payloads</a>
+    <a href="modules.html">Modules</a>
+    <a href="workflows.html">Workflows</a>
+    <a href="clipboard.html">Clipboard</a>
+    <a href="tmux-integration.html">tmux</a>
+  </nav>
+</header>
+<main>
+  <h1>ii — tmux 原生的滲透測試 shell 裝備</h1>
+  <p class="lede">
+    Zsh plugin + Go helper。共享狀態放在<b>目前 tmux session</b> 的 <code>ii_*</code> 環境變數裡，
+    沒有 daemon、沒有狀態檔。以下每頁是一個功能的靜態圖示：終端機動畫會捲入視窗時自動播放，可隨時重播。
+    指令與輸出皆對照目前實作（commit <code>bd8c015</code> + module <code>--pic</code>/<code>--connect</code> 工作）。
+  </p>
+
+  <div class="cards">
+    <a class="card" href="variables.html">
+      <span class="tag">ii s · ii g · ii ls · ii l</span>
+      <h3>Variables 變數共享</h3>
+      <p>tmux session 當共享存儲：set / get+copy / list / load，rhost 自動偵測 lhost，dotenv 匯入與輸出。</p>
+    </a>
+    <a class="card" href="payloads.html">
+      <span class="tag">ii p · ii pc · ii pe · ii pie</span>
+      <h3>Payloads 模板渲染</h3>
+      <p>存檔模板或貼上輸入，<code>%name%</code>/<code>${name}</code> token 解析成變數值；複製、執行、寫入 /www。</p>
+    </a>
+    <a class="card" href="modules.html">
+      <span class="tag">ii m · --pic · --connect</span>
+      <h3>Modules 傳輸指令產生器</h3>
+      <p>fast-http-cmdgen 與 fast-nc-cmdgen：依 shell 產生 target 端指令、啟動本地 backend；<code>--pic</code> 選法複製、<code>--connect</code> TLKC standby。</p>
+    </a>
+    <a class="card" href="workflows.html">
+      <span class="tag"># flow: 1 · Go helper</span>
+      <h3>Workflows 多 pane 編排</h3>
+      <p>帶 <code># flow: 1</code> 的存檔 payload 交給 Go helper：lane 綁定 pane、逐 stage 送指令到各 pane。</p>
+    </a>
+    <a class="card" href="clipboard.html">
+      <span class="tag">ii clip · II_CLIP_CMD</span>
+      <h3>Clipboard 剪貼簿傳輸</h3>
+      <p>tmux buffer / OSC52 / xclip / wl-copy / 自訂 pipeline；auto 偵測順序與 doctor 診斷。</p>
+    </a>
+    <a class="card" href="tmux-integration.html">
+      <span class="tag">:ii · ii tmux status</span>
+      <h3>tmux Integration 原生整合</h3>
+      <p>原生 <code>:ii</code> alias 開啟輸入 popup、read-only status 檢查、安裝與升級規則。</p>
+    </a>
+  </div>
+
+  <p class="src">
+    文件主索引：<a href="../README.md">doc/README.md</a> ·
+    每頁底部連結到該功能的 owning document。本目錄為純靜態 HTML/CSS/JS，無外部依賴，可直接以 file:// 開啟。
+  </p>
+</main>
+<footer class="page-foot">equipment-ii demo · static build · no external dependencies</footer>
+<script src="assets/terminal.js"></script>
+</body>
+</html>

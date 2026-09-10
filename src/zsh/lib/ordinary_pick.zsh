@@ -1,6 +1,55 @@
-# Generic local-file picker shared by modules that let the operator choose a
-# local file: saved bins (per-namespace TSV, editable) plus keyword->locate
-# search, driven by fzf. Sourced into every ii shell; cheap until called.
+# Generic pickers shared by modules. The local-file picker lets the operator
+# choose a file (saved bins + keyword->locate); the method picker selects one
+# of N labeled commands by keyword or fzf. Sourced into every ii shell; cheap
+# until called.
+
+ii_pick_method() {
+  # Usage: ii_pick_method <module> <keyword> <entry...>
+  # entry = LABEL<TAB>COMMAND. REPLY = selected command; II_PICK_METHOD_LABEL =
+  # its label. keyword empty -> candidates are all entries; otherwise entries
+  # whose label contains the keyword (case-insensitive). 0 candidates (only in
+  # the keyword case) -> stderr + return 2. 1 candidate -> direct, no TUI.
+  # >1 -> fzf picker over the candidates (the keyword-matched subset when a
+  # keyword was given); cancel or missing fzf -> return 1.
+  local module="$1" keyword="$2"; shift 2
+  typeset -g II_PICK_METHOD_ENTRIES=("$@")
+  typeset -g II_PICK_METHOD_LABEL=''
+  local -a candidates=() result_lines=()
+  local entry label kw_l result line
+  if [[ -z "$keyword" ]]; then
+    candidates=("${II_PICK_METHOD_ENTRIES[@]}")
+  else
+    kw_l="${(L)keyword}"
+    for entry in "${II_PICK_METHOD_ENTRIES[@]}"; do
+      label="${entry%%$'\t'*}"
+      [[ "${(L)label}" == *"$kw_l"* ]] && candidates+=("$entry")
+    done
+  fi
+  (( ${#candidates} )) || { print -u2 -- "ii: $module: no transfer method matches '$keyword'"; return 2; }
+  if (( ${#candidates} == 1 )); then
+    line="${candidates[1]}"
+    II_PICK_METHOD_LABEL="${line%%$'\t'*}"
+    REPLY="${line#*$'\t'}"
+    return 0
+  fi
+  (( $+commands[fzf] )) || { print -u2 -- 'ii: pick: required command not found: fzf'; return 1; }
+  result="$(printf '%s\n' "${candidates[@]}" | \
+    fzf --sync --layout=reverse --prompt="ii ${module} method> " \
+      --height='60%' --border \
+      $'--delimiter=\t' --with-nth=1 \
+      '--preview=cut -f2-')" || return 1
+  [[ -n "$result" ]] || return 1
+  result_lines=("${(@f)result}")
+  if [[ "${result_lines[1]:-}" == (enter|a|e|d) ]]; then
+    line="${result_lines[2]:-}"
+  else
+    line="${result_lines[1]}"
+  fi
+  [[ -n "$line" ]] || return 1
+  II_PICK_METHOD_LABEL="${line%%$'\t'*}"
+  REPLY="${line#*$'\t'}"
+  return 0
+}
 
 ii_pick_read_line() {
   # Prompt for one line. Non-tty shells consume II_PICK_PROMPTS (newline-separated)

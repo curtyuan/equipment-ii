@@ -213,3 +213,20 @@ On 2026-09-06, against source commit `0bbf103` / version `0.2.12`:
 Observed tools: Zsh 5.9, tmux 3.4, fzf 0.72.0. Tmux contracts were run with
 permission outside the socket-restricted sandbox. These results describe this
 review only; repeat relevant checks after a code change.
+
+## Verification of module `--pic`/`--connect` work (2026-09-09)
+
+Against HEAD `bd8c015` plus uncommitted changes to `ordinary_pick.zsh`, both
+bundled modules and their contracts:
+
+| Check | Result |
+| --- | --- |
+| Zsh syntax for plugin, libraries, modules and both module contracts | Passed |
+| `test/contract/fast-http-cmdgen` and `fast-nc-cmdgen`, including new `--pic` single/zero/picker, `--connect` TLKC and nc-path-default cases | Passed, each exit 0 |
+| Full contract suite invoked directly | All passed except two environment failures: `fzf-modes-tmux` (no fzf installed here) and intermittent `payload-input-usage-tmux` (tmux timing race; also fails on pristine HEAD) |
+| Live TLKC standby demo with real nc: Kali retries, target listener starts ~3s later, transfer completes | Passed; received file byte-identical to sent |
+| Go formatting, vet, unit tests, fresh build/package | Not run: Go executable unavailable in this environment |
+
+`export/ii` currently matches HEAD `bd8c015` (including the executable-bit
+repair) but not the three uncommitted module files; rebuild it before deployment
+once that work is committed.

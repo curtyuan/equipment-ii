@@ -1,10 +1,10 @@
 # ii documentation
 
-Current implementation: **0.2.12** at commit `bd8c015`, reviewed on 2026-09-09,
-plus uncommitted module work adding `--pic` method picking to both bundled
-modules and `--connect` (TLKC) standby transfer to fast-nc-cmdgen. Source code
-determines behavior; help text and tests are supporting contracts, and generated
-packages are build outputs. Start a new agent with [handoff.md](handoff.md).
+Current implementation: **0.2.13** at commit `2de6283`, reviewed on 2026-09-10,
+including `--pic` method picking in both bundled modules and `--connect` (TLKC)
+standby transfer in fast-nc-cmdgen. Source code determines behavior; help text
+and tests are supporting contracts, and generated packages are build outputs.
+Start a new agent with [handoff.md](handoff.md).
 
 ## Reading map
 

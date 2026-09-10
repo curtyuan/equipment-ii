@@ -1,10 +1,12 @@
 # Agent handoff
 
 Read [architecture.md](architecture.md) first, then the feature page indexed in
-[README.md](README.md). This handoff describes `VERSION=0.2.12`, source commit
-`0bbf103`, reviewed 2026-09-06. The documentation refresh modifies only `doc/`;
-source, static runtime help, payloads, build definitions and other repos remain
-untouched. Current validation and its limits are in [testing.md](testing.md).
+[README.md](README.md). This handoff describes `VERSION=0.2.13` at source commit
+`2de6283`, reviewed 2026-09-10; the bundled modules carry the `--pic`/`--connect`
+work described in [modules.md](modules.md). The earlier documentation refresh
+modified only `doc/`; source, static runtime help, payloads, build definitions and
+other repos remain untouched. Current validation and its limits are in
+[testing.md](testing.md).
 
 ## Source-of-truth order
 
@@ -15,10 +17,12 @@ untouched. Current validation and its limits are in [testing.md](testing.md).
 4. `doc/` explains those sources. Historical audits and ignored output are not
    specifications for the current implementation.
 
-Do not edit `export/ii`, `export/wn` or `build/ii-go` to implement a feature.
-`make package` reconstructs `export/ii` from tracked roots. `export/wn`, including
-its nested `ii/`, exists in this local workspace but has no current build target.
-Its presence does not establish another repo dependency or supported runtime.
+Do not edit `export/ii` or `build/ii-go` to implement a feature.
+`make package` reconstructs `export/ii` from tracked roots. The former local
+`export/wn` tree (with its nested `ii/`) was removed as a stale artifact; if a
+similar directory reappears it has no build target and does not establish another
+repo dependency or supported runtime. Rebuild `export/ii` before deployment when
+tracked source is ahead of the packaged copy.
 
 ## Cross-repository and external context
 

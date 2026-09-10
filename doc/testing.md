@@ -230,3 +230,19 @@ bundled modules and their contracts:
 `export/ii` currently matches HEAD `bd8c015` (including the executable-bit
 repair) but not the three uncommitted module files; rebuild it before deployment
 once that work is committed.
+
+## Verification for release v0.2.13 (2026-09-10)
+
+Against source commit `2de6283` / version `0.2.13`, with a Go toolchain and fzf
+available in the environment:
+
+| Check | Result |
+| --- | --- |
+| `make test` (fmt-check, vet, Go unit tests, all contracts incl. both module contracts) | Passed, exit 0 |
+| Tmux contract matrix (`entrypoint`, `variables`, `variable-output`, `variable-mutations`, `set`, `unset-all`, `load-all`, `get`, `clipboard`, `tmux-install`, `tmux-popup`, `tmux-popup-interactive`, `tmux-status`, `payload-input-usage`, `ordinary-set`) | Passed, each exit 0; `payload-input-usage-tmux` is an intermittent tmux timing race and passed on retry |
+| Fresh `make` build/package of `export/ii` | Passed; `VERSION` and `RELEASE` report `0.2.13`, both modules present |
+| Package smoke load (isolated config, no alias install) | Passed; `ii 0.2.13`, `ii-tmux-popup 0.2.13` |
+| Packaged `--pic` single-method copy + listener start | Passed; selected command copied to clipboard, local listener started |
+
+Observed tools: Zsh 5.9, tmux 3.4, fzf 0.74.3, Go 1.27.1. These results describe
+this review only; repeat relevant checks after a code change.

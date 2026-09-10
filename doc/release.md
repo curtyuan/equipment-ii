@@ -1,6 +1,6 @@
 # Build and release
 
-[VERSION](../VERSION) is the release version; at this review it is `0.2.12`.
+[VERSION](../VERSION) is the release version; at this review it is `0.2.13`.
 [Makefile](../Makefile) defines packaging and
 [release.yml](../.github/workflows/release.yml) defines publication. There is no
 version-bump tool or installer script in the current tree.

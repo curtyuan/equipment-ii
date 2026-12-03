@@ -1,0 +1,1 @@
+bitsadmin.exe /transfer ii-download /download /priority normal "${url}" "${file}"

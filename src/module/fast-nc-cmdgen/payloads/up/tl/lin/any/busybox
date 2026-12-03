@@ -1,0 +1,1 @@
+busybox ${ncbin} -l -p ${port} > ${file}

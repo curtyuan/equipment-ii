@@ -72,35 +72,38 @@ ii_fhc_pick_port() {
   return 1
 }
 
-# Build the per-shell transfer-method catalog for a direction. Sets
-# II_FHC_CATALOG to LABEL<TAB>COMMAND entries in display order.
+# Payload set root: <module dir>/fast-http-cmdgen/payloads, overridable with
+# II_FHC_SET_DIR. Layout: <dir>/<os>/<shell>/<method>, one command template per
+# file using ${url}/${file} tokens.
+ii_fhc_set_root() {
+  REPLY="${II_FHC_SET_DIR:-${II_MODULE_FILE:A:h}/fast-http-cmdgen/payloads}"
+}
+
+# Build the per-shell transfer-method catalog for a direction from the module
+# payload set. Sets II_FHC_CATALOG to LABEL<TAB>COMMAND entries sorted by
+# label; LABEL is the os/shell/method path (e.g. win/cmd/certutil).
 ii_fhc_build_catalog() {
-  local shell_type="$1" dir="$2" d_url="$3" rfile="$4"
+  local shell_type="$1" dir="$2" d_url="$3" rfile="$4" os set_root entry label template
+  case "$shell_type" in
+    cmd|powershell) os=win ;;
+    bash) os=lin ;;
+  esac
   typeset -g II_FHC_CATALOG=()
-  if [[ "$dir" == up ]]; then
-    case "$shell_type" in
-      cmd)
-        II_FHC_CATALOG+=("certutil"$'\t'"certutil.exe -urlcache -split -f \"${d_url}\" \"${rfile}\"")
-        II_FHC_CATALOG+=("bitsadmin"$'\t'"bitsadmin.exe /transfer ii-download /download /priority normal \"${d_url}\" \"${rfile}\"")
-        II_FHC_CATALOG+=("iwr"$'\t'"powershell.exe -NoProfile -Command \"Invoke-WebRequest -UseBasicParsing -Uri '${d_url}' -OutFile '${rfile}'\"")
-        II_FHC_CATALOG+=("wget"$'\t'"wget.exe \"${d_url}\" -O \"${rfile}\"")
-        II_FHC_CATALOG+=("curl"$'\t'"curl.exe -L \"${d_url}\" -o \"${rfile}\"")
-        ;;
-      powershell)
-        II_FHC_CATALOG+=("iwr"$'\t'"Invoke-WebRequest -UseBasicParsing -Uri '${d_url}' -OutFile \"${rfile}\"")
-        II_FHC_CATALOG+=("curl"$'\t'"curl.exe -L \"${d_url}\" -o \"${rfile}\"")
-        ;;
-      bash)
-        II_FHC_CATALOG+=("wget"$'\t'"wget \"${d_url}\" -O \"${rfile}\"")
-        II_FHC_CATALOG+=("curl"$'\t'"curl -L \"${d_url}\" -o \"${rfile}\"")
-        ;;
-    esac
-  else
-    case "$shell_type" in
-      cmd|powershell) II_FHC_CATALOG+=("curl"$'\t'"curl.exe -F \"files=@${rfile}\" \"${d_url}\"") ;;
-      bash) II_FHC_CATALOG+=("curl"$'\t'"curl -F \"files=@${rfile}\" \"${d_url}\"") ;;
-    esac
-  fi
+  ii_fhc_set_root
+  set_root="$REPLY"
+  [[ -d "$set_root" ]] || { print -u2 -- "ii: fast-http-cmdgen: payload set not found: $set_root"; return 1; }
+  ii_pick_set_load "$set_root" "${dir}/${os}/${shell_type}" "$dir" || {
+    print -u2 -- "ii: fast-http-cmdgen: no transfer methods for ${dir} ${os}/${shell_type}"; return 1; }
+  # zsh 5.9 list-init of an assoc array collapses to one pair; assign per key.
+  typeset -gA II_PICK_VARS=()
+  II_PICK_VARS[url]="$d_url"
+  II_PICK_VARS[file]="$rfile"
+  for entry in "${II_PICK_SET_ENTRIES[@]}"; do
+    label="${entry%%$'\t'*}"
+    template="${entry#*$'\t'}"
+    ii_pick_render "$template"
+    II_FHC_CATALOG+=("$label"$'\t'"$REPLY")
+  done
 }
 
 ii_fhc_upload() {
@@ -113,7 +116,7 @@ ii_fhc_upload() {
       --lfile) [[ $# -gt 1 ]] || { print -u2 -- 'ii: fast-http-cmdgen: --lfile needs a value'; return 2; }; lfile_val="$2"; shift ;;
       --rdir) [[ $# -gt 1 ]] || { print -u2 -- 'ii: fast-http-cmdgen: --rdir needs a value'; return 2; }; rdir_val="$2"; shift ;;
       --lport) [[ $# -gt 1 ]] || { print -u2 -- 'ii: fast-http-cmdgen: --lport needs a value'; return 2; }; lport_val="$2"; shift ;;
-      --pic) pic=1; if (( $# > 1 )) && [[ "$2" != --* ]]; then pic_keyword="$2"; shift; fi ;;
+      --pic|-pc) pic=1; if (( $# > 1 )) && [[ "$2" != --* ]]; then pic_keyword="$2"; shift; fi ;;
       *) print -u2 -- "ii: fast-http-cmdgen: unknown upload option: $1"; return 2 ;;
     esac
     shift
@@ -121,7 +124,7 @@ ii_fhc_upload() {
   case "$shell_type" in
     cmd|powershell|bash) ;;
     '')
-      print -u2 -- 'ii: fast-http-cmdgen: usage: ii m fast-http-cmdgen upload --shell (cmd|powershell|bash) [--lfile PATH] [--rdir DIR] [--lport N] [--pic [KEYWORD]]'
+      print -u2 -- 'ii: fast-http-cmdgen: usage: ii m fast-http-cmdgen upload --shell (cmd|powershell|bash) [--lfile PATH] [--rdir DIR] [--lport N] [--pic|-pc [KEYWORD]]'
       return 2 ;;
     *) print -u2 -- "ii: fast-http-cmdgen: unsupported shell type: $shell_type"; return 2 ;;
   esac
@@ -197,7 +200,7 @@ ii_fhc_upload() {
     bash) header='[ Bash ]' ;;
   esac
 
-  ii_fhc_build_catalog "$shell_type" up "$d_url" "$rfile"
+  ii_fhc_build_catalog "$shell_type" up "$d_url" "$rfile" || return 1
 
   if (( pic )); then
     ii_pick_method fast-http-cmdgen "$pic_keyword" "${II_FHC_CATALOG[@]}" || return $?
@@ -227,7 +230,7 @@ ii_fhc_download() {
       --rfile) [[ $# -gt 1 ]] || { print -u2 -- 'ii: fast-http-cmdgen: --rfile needs a value'; return 2; }; rfile_val="$2"; shift ;;
       --ldir) [[ $# -gt 1 ]] || { print -u2 -- 'ii: fast-http-cmdgen: --ldir needs a value'; return 2; }; ldir_val="$2"; shift ;;
       --lport) [[ $# -gt 1 ]] || { print -u2 -- 'ii: fast-http-cmdgen: --lport needs a value'; return 2; }; lport_val="$2"; shift ;;
-      --pic) pic=1; if (( $# > 1 )) && [[ "$2" != --* ]]; then pic_keyword="$2"; shift; fi ;;
+      --pic|-pc) pic=1; if (( $# > 1 )) && [[ "$2" != --* ]]; then pic_keyword="$2"; shift; fi ;;
       *) print -u2 -- "ii: fast-http-cmdgen: unknown download option: $1"; return 2 ;;
     esac
     shift
@@ -235,7 +238,7 @@ ii_fhc_download() {
   case "$shell_type" in
     cmd|powershell|bash) ;;
     '')
-      print -u2 -- 'ii: fast-http-cmdgen: usage: ii m fast-http-cmdgen download --shell (cmd|powershell|bash) [--rfile PATH] [--ldir DIR] [--lport N] [--pic [KEYWORD]]'
+      print -u2 -- 'ii: fast-http-cmdgen: usage: ii m fast-http-cmdgen download --shell (cmd|powershell|bash) [--rfile PATH] [--ldir DIR] [--lport N] [--pic|-pc [KEYWORD]]'
       return 2 ;;
     *) print -u2 -- "ii: fast-http-cmdgen: unsupported shell type: $shell_type"; return 2 ;;
   esac
@@ -299,7 +302,7 @@ ii_fhc_download() {
     bash) header='[ Bash ]' ;;
   esac
 
-  ii_fhc_build_catalog "$shell_type" down "$d_url" "$rfile_val"
+  ii_fhc_build_catalog "$shell_type" down "$d_url" "$rfile_val" || return 1
 
   if (( pic )); then
     ii_pick_method fast-http-cmdgen "$pic_keyword" "${II_FHC_CATALOG[@]}" || return $?
@@ -335,8 +338,8 @@ ii_fhc_download() {
 ii_module_fast_http_cmdgen_run() {
   local subcommand="${1:-}"
   if [[ -z "$subcommand" ]]; then
-    print -r -- 'usage: ii m fast-http-cmdgen upload   --shell (cmd|powershell|bash) [--lfile PATH] [--rdir DIR] [--lport N] [--pic [KEYWORD]]'
-    print -r -- '       ii m fast-http-cmdgen download --shell (cmd|powershell|bash) [--rfile PATH] [--ldir DIR] [--lport N] [--pic [KEYWORD]]'
+    print -r -- 'usage: ii m fast-http-cmdgen upload   --shell (cmd|powershell|bash) [--lfile PATH] [--rdir DIR] [--lport N] [--pic|-pc [KEYWORD]]'
+    print -r -- '       ii m fast-http-cmdgen download --shell (cmd|powershell|bash) [--rfile PATH] [--ldir DIR] [--lport N] [--pic|-pc [KEYWORD]]'
     return 0
   fi
   shift

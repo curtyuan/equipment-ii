@@ -1,0 +1,1 @@
+${ncbin} -q 0 ${lhost} ${port} < ${file}

@@ -51,6 +51,37 @@ ii_pick_method() {
   return 0
 }
 
+ii_pick_set_load() {
+  # Usage: ii_pick_set_load <set_root> <scan_rel> [strip_rel]
+  # Lists regular files under set_root/scan_rel (sorted) and sets
+  # II_PICK_SET_ENTRIES to LABEL<TAB>TEMPLATE, where TEMPLATE is the file's
+  # first line and LABEL is the path relative to set_root with strip_rel
+  # removed (e.g. scan up/win/cmd, strip up -> label win/cmd/certutil).
+  local set_root="$1" scan_rel="$2" strip_rel="${3:-}" f label template
+  typeset -g II_PICK_SET_ENTRIES=()
+  [[ -d "${set_root}/${scan_rel}" ]] || return 1
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    if [[ -n "$strip_rel" ]]; then label="${f#"$strip_rel"/}"; else label="$f"; fi
+    template="$(head -n 1 -- "${set_root}/${f}")"
+    II_PICK_SET_ENTRIES+=("$label"$'\t'"$template")
+  done < <(cd "$set_root" && find "./${scan_rel}" -type f ! -name '.*' \
+    | sed 's#^\./##' | LC_ALL=C sort)
+  return 0
+}
+
+ii_pick_render() {
+  # Usage: ii_pick_render <template>; REPLY = template with every ${name}
+  # token replaced from the II_PICK_VARS associative array. Unknown tokens are
+  # kept verbatim, matching ordinary payload rendering.
+  local text="$1" key
+  # [@] is required: without it the keys collapse into one space-joined word.
+  for key in "${(k)II_PICK_VARS[@]}"; do
+    text="${text//"\${$key}"/${II_PICK_VARS[$key]}}"
+  done
+  REPLY="$text"
+}
+
 ii_pick_read_line() {
   # Prompt for one line. Non-tty shells consume II_PICK_PROMPTS (newline-separated)
   # so contracts can drive prompts deterministically without a terminal.

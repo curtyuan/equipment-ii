@@ -2,6 +2,9 @@
 # under II_MODULE_DIR; this route never starts the Go combo helper.
 
 typeset -gA II_MODULE_LOADED=()
+# Absolute path of the module file currently being sourced; modules use it to
+# locate data directories (payload sets) next to their .zsh file.
+typeset -g II_MODULE_FILE=''
 
 ii_zsh_module_root() {
   local root="${II_MODULE_DIR:-${II_ROOT}/module}"
@@ -67,6 +70,7 @@ ii_zsh_module_load() {
   [[ -n "${II_MODULE_LOADED[$name]:-}" ]] && return 0
   module_file="$(ii_zsh_module_path "$root" "$name")" || return
   ii_zsh_module_identity "$module_file" "$name" || return
+  II_MODULE_FILE="$module_file"
   source "$module_file"
   ii_zsh_module_entry "$name"
   (( $+functions[$REPLY] )) || {

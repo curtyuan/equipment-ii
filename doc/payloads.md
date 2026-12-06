@@ -14,10 +14,13 @@ Ordinary templates run through Zsh; opted-in `# flow: 1` templates use the
 | `ii pe [KEYWORD ...]`, `ii p --execute ...` | Confirm and execute |
 | `ii pce [KEYWORD ...]`, `ii p --copy --execute ...` | Confirm, copy, execute |
 
-One exact category argument (`all`, `shell`, `script`, `linux`, `windows`,
-`sqli`, `xss`) filters paths. Other positional arguments are joined with spaces
-as an initial fzf query; they are not direct file execution paths. `sqli` is an
-accepted filter but currently has no bundled payload. fzf is required.
+One exact category argument (`all`, `shell`, `script`, `probe`, `linux`,
+`windows`, `sqli`, `xss`) filters paths. Other positional arguments are joined
+with spaces as an initial fzf query; they are not direct file execution paths.
+`sqli` is an accepted filter but currently has no bundled payload. Probe-style
+payloads (currently `probe/xss`) live under the top-level `probe/` category. fzf 0.59 or newer is
+required: the selector binds `hide-input`/`show-input`, which older releases
+reject with `unknown action`.
 
 The list shows relative paths and previews the source with `cat`; preview does
 not perform variable rendering or strict workflow parsing. The initial query
@@ -33,6 +36,11 @@ is applied before normal navigation becomes active.
 | `l` | Expand preview; hide search and disable `/` and `e` |
 | `h` | Restore compact preview |
 | `q`, normal-mode Esc, Ctrl-C | Abort |
+
+In search mode every letter is typed into the filter, including `y` and `e`;
+they act only in normal or expanded-preview mode. Esc clears the query and
+returns to normal mode, re-selecting the first entry even after a zero-match
+filter.
 
 In copy mode, Enter copies too; pressing `y` is not required. Rendering follows
 selection. Reports show `NAME used from shell`, `NAME used from ii`, or

@@ -1,15 +1,16 @@
 # ii documentation
 
 Current implementation: **0.2.13** at commit `2de6283`, reviewed on 2026-09-10,
-including `--pic` method picking in both bundled modules and `--connect` (TLKC)
-standby transfer in fast-nc-cmdgen. Source code determines behavior; help text
-and tests are supporting contracts, and generated packages are build outputs.
-Start a new agent with [handoff.md](handoff.md).
+including the `--os`/pick-path flow and `--pic` method picking in both bundled
+modules plus `--connect` (TLKC) standby transfer in fnc. Source code
+determines behavior; help text and tests are supporting contracts, and generated
+packages are build outputs. Start a new agent with [handoff.md](handoff.md).
 
 ## Reading map
 
 | Need | Document |
 | --- | --- |
+| Guided feature tour to start with | [intro.md](intro.md) |
 | Install or update the release package | [Root README](../README.md) |
 | Commands, variables, import/export, interactive editing | [usage.md](usage.md) |
 | Select, render, copy, execute, write files, use web helpers | [payloads.md](payloads.md) |
@@ -17,7 +18,7 @@ Start a new agent with [handoff.md](handoff.md).
 | Author stored templates and understand token grammar | [payload-schema.md](payload-schema.md) |
 | Run and maintain multi-pane workflows | [workflow.md](workflow.md) |
 | Configure or diagnose clipboard transport | [clipboard.md](clipboard.md) |
-| Native tmux `:ii` alias and input popup | [tmux-integration.md](tmux-integration.md) |
+| Native tmux `:ii` alias, shortcut keys and input popups | [tmux-integration.md](tmux-integration.md) |
 | Runtime ownership, configuration, source map | [architecture.md](architecture.md) |
 | Public help routing and maintenance | [help.md](help.md) |
 | Validation commands and coverage limits | [testing.md](testing.md) |

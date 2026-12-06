@@ -23,12 +23,12 @@ Help and version do not require Go or tmux. Payload actions are described in
 | `ii list [PATTERN]` | `ii ls`, `ii variable`, `ii vars`, `ii var`, `ii v` | List non-empty entries, optionally filtering names |
 | `ii v --out [PATH]` | `ii vo [PATH]`, `ii voc [PATH]` | Write or merge a shell-sourceable file; default `.env` |
 | `ii get FILTER` | `ii g FILTER`, `ii g:FILTER`, `ii gr`, `ii gl` | Select, copy and print a value; `gr`/`gl` mean rhost/lhost |
-| `ii interactive` | `ii i` | fzf variable selector, edit, add and copy |
+| `ii ve` | — | fzf variable selector, edit, add and copy (variable edit) |
 | `ii clip backend [auto\|BACKEND]` | `ii clipboard backend ...` | Inspect or configure clipboard policy |
 | `ii clip doctor` | `ii clipboard doctor` | Interactive clipboard diagnostic |
 | `ii m [NAME] [ARGS...]` | `ii module ...` | Invoke a loadable module; no arguments prints module help |
 | `ii ml [PATTERN]` | `ii m ls [PATTERN]` | List modules with descriptions |
-| `ii tmux status` | `ii tmux` | Read-only alias status |
+| `ii tmux status` | `ii tmux` | Read-only alias, shortcut leader and table status |
 | `ii version` | `ii -v`, `ii --version` | Read root/package `VERSION` |
 | `ii help [TOPIC]` | `ii h`, `ii -h`, `ii --help` | Static public help |
 
@@ -162,7 +162,7 @@ The diff uses red `-` for old/file-only values and blue `+` for current values.
 
 ## Interactive variables
 
-`ii i` lists populated names first, empty defaults next, and an `add new
+`ii ve` lists populated names first, empty defaults next, and an `add new
 variable` row. The value preview is reduced to one line.
 
 | Key in normal mode | Action |

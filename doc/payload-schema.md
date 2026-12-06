@@ -102,9 +102,10 @@ handoff. `-o` is currently ignored on the workflow branch.
 ## Bundled layout and naming
 
 Bundled categories include `shell/linux`, `shell/windows`, `script/config`,
-`script/tool`, `script/combo` and `xss`. For example,
+`script/tools`, `script/combo` and `probe/xss`. For example,
 `script/config/add-hosts` is the actual filename. The `sqli` filter is recognized
-but no sqli template is bundled.
+but no sqli template is bundled. Probe-style payloads live under the top-level
+`probe/` category (currently `probe/xss`).
 
 Transfer workflows use `script/combo/trans/TOOL-DIRECTION-FLOW`:
 

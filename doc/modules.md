@@ -3,8 +3,8 @@
 A module is a loadable Zsh feature package stored under `II_MODULE_DIR`,
 defaulting to `${II_ROOT}/module`. Modules are public commands owned by the Zsh
 runtime; this route never starts the Go combo helper. Bundled modules follow the
-`fast-<transport>-cmdgen` naming: [fast-http-cmdgen](#fast-http-cmdgen) and
-[fast-nc-cmdgen](#fast-nc-cmdgen).
+`fast-<transport>-cmdgen` naming: [fhttp](#fhttp) and
+[fnc](#fnc).
 
 ## Public interface
 
@@ -46,22 +46,26 @@ Persistent module state belongs in files under `$HOME/.config/ii/module/NAME/`,
 not in tmux session variables: session `ii_*` values are the shared operational
 store and are session-scoped, while module configuration is machine-local.
 
-## Shared local-file picker (core)
+## Shared pickers (core)
 
-Both bundled modules let the operator choose a local file (`lfile`) through one
-shared fzf picker that lives in the core runtime, not in the modules:
-`ii_zsh_pick_local_file <namespace> [label:pattern ...]` in
-[ordinary_pick.zsh](../src/zsh/lib/ordinary_pick.zsh). It is sourced into every
-ii shell and returns the selected path in `REPLY` (status 1 on cancel or when
-fzf is missing).
+The core runtime ships the fzf-based helpers that modules build on, in
+[ordinary_pick.zsh](../src/zsh/lib/ordinary_pick.zsh); all are sourced into every ii shell.
 
-The picker has two entry kinds: saved bins from
-`$HOME/.config/ii/module/<namespace>/bins.tsv` (label and path, editable with
-`a` add / `e` edit path / `d` delete) and the keyword entries passed by the
-caller. Enter on a keyword runs `locate` over its pattern and opens a second
-fzf over the results; the selection becomes the picked file. `locate` is a hard
-dependency for that path. Non-tty shells drive its prompts through the
+`ii_zsh_pick_local_file <namespace> [label:pattern ...]` returns a picked local
+file path in `REPLY` (status 1 on cancel or when fzf is missing). It has two entry
+kinds: saved bins from `$HOME/.config/ii/module/<namespace>/bins.tsv` (label and
+path, editable with `a` add / `e` edit path / `d` delete) and the keyword entries
+passed by the caller; Enter on a keyword runs `locate` over its pattern and opens
+a second fzf over the results (`locate` is a hard dependency for that path only).
+`fnc` uses it as its lfile fallback. Non-tty shells drive its prompts through the
 `II_PICK_PROMPTS` test hook (newline-separated answers).
+
+`ii_pick_dir_file [start_dir]` is an nnn-like directory browser with no new
+dependencies: it lists `start_dir` (default `$PWD`) with directories first
+(trailing `/`), then files, plus a `../` entry once you have descended. Enter on
+a directory descends into it; Enter on a file selects it (`REPLY` = absolute
+path); Esc/quit aborts with status 1, as does an empty directory or missing fzf.
+fhttp's lfile prompt opens this browser when the typed answer is empty.
 
 A second shared helper, `ii_pick_method <module> <keyword> <label<TAB>command ...>`
 in the same file, selects one of N labeled commands. With an empty keyword the
@@ -72,29 +76,67 @@ contains it (case-insensitive). One candidate is returned directly in `REPLY`
 returns 1. The selected label is also set in `II_PICK_METHOD_LABEL`. Both
 bundled modules use it behind their `--pic`/`-pc` flag (see below).
 
-Two more shared helpers back the module payload sets. `ii_pick_set_load
-<set_root> <scan_rel> [strip_rel]` lists regular files under
+Four more shared helpers back the module payload sets and the pick-path flow.
+`ii_pick_set_load <set_root> <scan_rel> [strip_rel]` lists regular files under
 `<set_root>/<scan_rel>` (sorted) and fills `II_PICK_SET_ENTRIES` with
 `LABEL<TAB>TEMPLATE`, where TEMPLATE is the file's first line and LABEL is the
 file path relative to `<set_root>` with `strip_rel` removed. `ii_pick_render
 <template>` replaces every `${name}` token from the `II_PICK_VARS` associative
 array (unknown tokens stay verbatim) and returns the result in `REPLY`.
+`ii_pick_filter_entries <keyword> <entry...>` sets `II_PICK_FILTERED` to the
+entries whose label contains the keyword (case-insensitive substring); an empty
+keyword keeps all entries. `ii_pick_report_vars` prints one line,
+`rendered k=v ...`, with every `II_PICK_VARS` token in sorted key order, so the
+operator sees exactly which variables were resolved after a copy.
 
-## fast-http-cmdgen
+`ii_pick_command_select <module> <entry...>` is the full fzf mode machine over
+rendered commands (modeled on the payload picker minus execute): `/` filters,
+Enter prints the selected command, `y` copies it to the clipboard, `i` edits it
+in `$II_PICK_EDITOR`/`$EDITOR` then copies the result, `q` aborts; `l`/`h`
+expand and collapse the preview window. It sets `II_PICK_CMD_ACTION`
+(enter|y|i), `REPLY` to the final command text and `II_PICK_METHOD_LABEL` to the
+selected label; cancel or missing fzf returns 1. An editor given as a path is
+checked for executability, a bare name through the commands hash.
+
+`ii_pick_path_flow <module> <entry...>` drives the interactive pick-path prompt
+used when `--pic` is absent (see [Pick-path flow](#pick-path-flow)). Non-tty
+shells without `II_PICK_PROMPTS` skip the prompt and set print mode with all
+entries. It sets `II_PICK_PATH_MODE` (print|copy): print mode fills
+`II_PICK_PRINT_ENTRIES`, copy mode sets `REPLY` to the command and
+`II_PICK_METHOD_LABEL` to its label. Cancel returns 1, a zero keyword match
+returns 2.
+
+All prompt reads go through `ii_pick_read_line <prompt>`, which non-tty shells
+drive with the `II_PICK_PROMPTS` test hook (newline-separated answers consumed
+one per read).
+
+## fhttp
 
 Fast HTTP file delivery in both directions. `upload` serves a Kali file and
 prints the target-side download command; `download` runs `uploadserver` on Kali
 and prints the target-side upload command so the target pushes a file back.
 
 ```text
-ii m fast-http-cmdgen upload   --shell (cmd|powershell|bash) [--lfile PATH] [--rdir DIR] [--lport N] [--pic|-pc [KEYWORD]]
-ii m fast-http-cmdgen download --shell (cmd|powershell|bash) [--rfile PATH] [--ldir DIR] [--lport N] [--pic|-pc [KEYWORD]]
+ii m fhttp upload   [--os win|lin] [--shell KW] [--lfile PATH] [--rdir DIR] [--lport N] [--pic|-pc [KEYWORD]]
+ii m fhttp download [--os win|lin] [--shell KW] [--rfile PATH] [--ldir DIR] [--lport N] [--pic|-pc [KEYWORD]]
 ```
 
-`--shell` selects the target shell and is required. It chooses the printed
-command block, the default `rdir`, and the path-joining style:
+`--os` selects the target OS segment of the payload set and is required: an
+interactive shell prompts `target os (win/lin): ` when it is missing, a
+non-interactive shell fails with status 2. `w`/`l` are accepted aliases; any
+other value fails with status 2.
 
-| Shell | Printed commands (payload-set labels) | Default rdir | RFILE join |
+`--shell KW` is an optional fuzz keyword matched case-insensitively against the
+full path label (`os/shell/method`). Empty (the default) keeps every method of
+the chosen OS; a keyword narrows to the labels that contain it as a substring,
+so path segments work too: `iwr` matches both `win/powershell/iwr` and
+`win/cmd/powershell-iwr`, while `cmd/certutil` pins one entry. A keyword with no
+match fails with status 2.
+
+The shell segment of each label chooses the printed command block, the default
+`rdir`, and the path-joining style:
+
+| Shell segment | Printed commands (payload-set labels) | Default rdir | RFILE join |
 | --- | --- | --- | --- |
 | `cmd` | `win/cmd/certutil`, `win/cmd/bitsadmin`, `win/cmd/powershell-iwr`, `win/cmd/wget`, `win/cmd/curl` | `%TEMP%` | backslash |
 | `powershell` | `win/powershell/iwr`, `win/powershell/curl` | `$env:temp` | backslash, PS-expanding double quotes |
@@ -104,7 +146,7 @@ command block, the default `rdir`, and the path-joining style:
 
 The transfer methods are not hardcoded in the module; they live in a payload
 set directory next to the module file:
-`<module dir>/fast-http-cmdgen/payloads/<dir>/<os>/<shell>/<method>` (override
+`<module dir>/fhttp/payloads/<dir>/<os>/<shell>/<method>` (override
 the root with `II_FHC_SET_DIR`). Each file is one command template whose first
 line uses `${url}` and `${file}` tokens, rendered per invocation. The label
 shown in the picker and used for keyword matching is the path relative to the
@@ -115,28 +157,60 @@ method is a file edit; no module code change is needed.
 Variable resolution for `lfile`, `rdir`, and `lport` is explicit flag first,
 then the lowercase shell variable, then the live tmux `ii_` value. `lhost`
 resolves the same way and is required; a missing `lhost` fails before any port
-work. When `rdir` falls back to its shell default, an interactive shell prompts
-for confirmation (Enter accepts, typing replaces it); non-interactive shells use
-the resolved value without prompting.
+work. When no explicit `rdir` is given, each candidate renders with its own
+shell-segment default; an interactive shell confirms the distinct defaults once
+before selection — it prints `target rdir defaults: cmd=%TEMP%\nc64.exe
+powershell=$env:temp\nc64.exe` (one entry per segment present in the candidates)
+and prompts `confirm [Enter] or type new value> `; Enter accepts, typing a value
+replaces the default for every candidate. Non-interactive shells use the
+per-candidate defaults without prompting.
 
 Port policy: an explicit `lport` is used as-is and fails if occupied or
-unbindable. Without one, ports 80 through 84 are probed in order with a real
-bind test; the first free port wins. If all five fail, upload reports each port's
-reason (in use / permission denied) and returns 1. Binding below 1024 requires
-root or `net.ipv4.ip_unprivileged_port_start` at or below the port.
+unbindable. Without one, ports 81 through 91 are probed in order with a real
+bind test; the first free port wins. If all eleven fail, upload reports each
+port's reason (in use / permission denied) and returns 1. Binding below 1024
+requires root or `net.ipv4.ip_unprivileged_port_start` at or below the port. The
+probe runs before the lfile prompt: a bare invocation decides the port first.
 
-With no `lfile`, the shared core picker opens with saved bins from
-`$HOME/.config/ii/module/fast-http-cmdgen/bins.tsv` and the module's keywords
-(`nc64`, `nc32`, `kerberoas`).
+With no explicit `lfile`, fhttp asks `lfile path [Enter=dir picker]> `. A typed
+answer is used as-is; an empty one opens the nnn-like directory browser on `$PWD`
+([ii_pick_dir_file](#shared-pickers-core) — Enter descends/selects, Esc aborts).
+A non-interactive shell that cannot be asked fails with status 2 and a
+use-`--lfile` hint. The old saved-bins/locate picker still exists in the core but
+is only wired into fnc now.
 
 The server is `python3 -m http.server PORT --bind 0.0.0.0 --directory DIR` in
 the foreground, where DIR is the directory containing `lfile`; it serves that
 whole directory (with listing) until Ctrl-C. The filename in the URL is
 percent-encoded for space, `#`, `?`, and `&`.
 
+### Pick-path flow
+
+Without `--pic`, both upload and download hand their filtered candidates to the
+shared pick-path flow (`ii_pick_path_flow`). A non-interactive shell (no tty, no
+`II_PICK_PROMPTS`) skips the prompt and prints every candidate under a
+`[ Windows ]` / `[ Linux ]` header. An interactive shell prompts:
+
+```text
+pick a path? [Enter=all / KW=fuzz / y=pick]: 
+```
+
+| Input | Effect |
+| --- | --- |
+| Enter | Print all candidates |
+| `KW` | Fuzz-filter the labels; exactly one match copies it to the clipboard, several print the matches, none fails with status 2 |
+| `y` | Open the fzf command-select over all candidates (Enter prints, y copies, i edits then copies) |
+| `KW y` | Same picker over the KW-matched subset only |
+
+A copy prints two lines after it: `rendered k=v ...` with every resolved
+template variable in sorted key order (e.g. `rendered file=%TEMP%\nc64.exe
+url=http://192.0.2.10:81/nc64.exe`), then `copied <label> to clipboard`. If the
+clipboard copy fails, a stderr note is printed and the command follows on stdout
+so nothing is lost. The local server starts after either path.
+
 ### Download
 
-`ii m fast-http-cmdgen download` is the reverse direction: Kali runs
+`ii m fhttp download` is the reverse direction: Kali runs
 `uploadserver` and the target pushes a file back. `--rfile` is the target file
 path (flag first, then the lowercase shell variable, then the live tmux `ii_`
 value) and is required; a bare filename is joined with the shell-default dir
@@ -168,33 +242,40 @@ work too: `iwr` matches both `win/powershell/iwr` and `win/cmd/powershell-iwr`
 (picker), while `powershell-iwr` or `cmd/certutil` pin one entry (direct copy).
 One match copies directly, several open the picker over that subset, none
 errors with status 2. The copied text is only the target-side command — the
-thing to run on the target — never the Kali server line.
+thing to run on the target — never the Kali server line. Like a pick-path copy,
+it prints the `rendered k=v ...` variable report and the `copied <label> to
+clipboard` confirmation (or the command itself when the clipboard fails).
 
-Sources: [fast-http-cmdgen module](../src/module/fast-http-cmdgen.zsh),
-[contract](../test/contract/fast-http-cmdgen).
+Sources: [fhttp module](../src/module/fhttp.zsh),
+[contract](../test/contract/fhttp).
 
-## fast-nc-cmdgen
+## fnc
 
 Netcat file delivery in both directions, for targets where HTTP is filtered or
 noisy. `upload` runs a local `nc` listener that streams a Kali file to the
 target and prints the target-side receive commands; `download` prints the
-target-side send commands and receives into `$PWD/ii-loot`. Without `--pic` all
-of a shell's methods print; with `--pic` one is chosen and copied.
+target-side send commands and receives into `$PWD/ii-loot`. Without `--pic` the
+[pick-path flow](#pick-path-flow) applies (non-interactive shells print all
+candidates of the chosen mode); with `--pic` one method is chosen and copied.
 
 ```text
-ii m fast-nc-cmdgen upload   --shell (cmd|powershell|bash) [--nc-path PATH] [--lfile P] [--rdir D] [--lport N] [--pic|-pc [KEYWORD]] [--connect]
-ii m fast-nc-cmdgen download --shell (cmd|powershell|bash) [--nc-path PATH] [--rfile P] [--ldir D] [--lport N] [--pic|-pc [KEYWORD]] [--connect]
+ii m fnc upload   [--os win|lin] [--shell KW] [--nc-path PATH] [--lfile P] [--rdir D] [--lport N] [--pic|-pc [KEYWORD]] [--connect]
+ii m fnc download [--os win|lin] [--shell KW] [--nc-path PATH] [--rfile P] [--ldir D] [--lport N] [--pic|-pc [KEYWORD]] [--connect]
 ```
+
+`--os` and `--shell KW` work as in fhttp: the OS segment is required
+(prompted when interactive) and the shell keyword fuzzes the full path label, so
+a bare `nc` matches `win/cmd/nc`, `win/cmd/powershell-nc`, and `win/powershell/nc`
+across both shells.
 
 `--nc-path` is the nc location **on the target** (flag first, then the lowercase
 shell variable `nc_path`, then the live tmux `ii_` value). It is optional: when
-unset it defaults to `nc.exe` for `cmd`/`powershell` and `nc` for `bash`. Only
-the `nc` and `powershell-nc` methods reference it (as `${ncbin}`); `powercat`,
-`dev-tcp`, and `busybox` use their own binary. The Kali-side backend always uses
-`nc` from PATH.
+unset it defaults to `nc.exe` for `win` and `nc` for `lin`. Only the `nc` and
+`powershell-nc` methods reference it (as `${ncbin}`); `powercat`, `dev-tcp`, and
+`busybox` use their own binary. The Kali-side backend always uses `nc` from PATH.
 
-Like fast-http-cmdgen, the methods come from a payload set next to the module
-file: `<module dir>/fast-nc-cmdgen/payloads/<dir>/<mode>/<os>/<shell>/<method>`
+Like fhttp, the methods come from a payload set next to the module
+file: `<module dir>/fnc/payloads/<dir>/<mode>/<os>/<shell>/<method>`
 (override with `II_FNC_SET_DIR`). Templates use `${ncbin}`, `${lhost}`,
 `${port}`, and `${file}` tokens. In the default Kali-listens mode (`kl`) the
 target connects:
@@ -214,9 +295,9 @@ listener) hangs after the transfer. The upload target needs no flag; it exits
 when the Kali listener closes.
 
 Variable resolution, the interactive default-`rdir` confirmation, and the
-required `lhost` follow fast-http-cmdgen. With no `lfile`, the shared core
+required `lhost` follow fhttp. With no `lfile`, the shared core
 picker opens with saved bins from
-`$HOME/.config/ii/module/fast-nc-cmdgen/bins.tsv` and the same keywords
+`$HOME/.config/ii/module/fnc/bins.tsv` and the same keywords
 (`nc64`, `nc32`, `kerberoas`).
 
 Port policy: an explicit `lport` is used as-is and fails if occupied or
@@ -240,13 +321,15 @@ so the module applies the same `(N)` auto-rename scheme itself: an existing
 
 ### --pic / -pc
 
-Same selection model as fast-http-cmdgen: `--pic [KEYWORD]` (alias `-pc`) picks
+Same selection model as fhttp: `--pic [KEYWORD]` (alias `-pc`) picks
 one method from the payload set above, copies just that target command to the
 clipboard, then starts the Kali backend. Keywords match the path labels, so a
 bare `nc` matches both `win/cmd/nc` and `win/cmd/powershell-nc` (picker), while
 `powershell-nc`, `dev-tcp`, or `cmd/nc` pin one entry (direct copy). One match
 copies directly; several open the fzf picker over the matched subset (or the
-full catalog with no keyword); none errors with status 2.
+full catalog with no keyword); none errors with status 2. The copy prints the
+same `rendered k=v ...` variable report and `copied <label> to clipboard`
+confirmation as fhttp.
 
 ### --connect (TLKC)
 
@@ -265,8 +348,8 @@ With `--connect` the direction flips to target-listens-kali-connects (`tl`):
 
 `--pic` and `--connect` combine: the catalog is built for the chosen mode first.
 
-Sources: [fast-nc-cmdgen module](../src/module/fast-nc-cmdgen.zsh),
-[contract](../test/contract/fast-nc-cmdgen).
+Sources: [fnc module](../src/module/fnc.zsh),
+[contract](../test/contract/fnc).
 
 ## Configuration
 
@@ -274,8 +357,9 @@ Sources: [fast-nc-cmdgen module](../src/module/fast-nc-cmdgen.zsh),
 | --- | --- |
 | `II_MODULE_DIR` | `${II_ROOT}/module`; set before sourcing to use another root. The root is replaced, not merged with the bundled directory. |
 | `II_PICK_STATE_DIR` | `$HOME/.config/ii/module`; state root for the shared picker (per-module `bins.tsv` under `<dir>/<namespace>/`). Test hook. |
-| `II_FHC_SET_DIR` | `<module dir>/fast-http-cmdgen/payloads`; alternate payload-set root for fast-http-cmdgen. |
-| `II_FNC_SET_DIR` | `<module dir>/fast-nc-cmdgen/payloads`; alternate payload-set root for fast-nc-cmdgen. |
+| `II_PICK_EDITOR` | Editor used by the command-select `i` action; falls back to `$EDITOR`, then `vi`. A path is checked for executability, a bare name through the commands hash. |
+| `II_FHC_SET_DIR` | `<module dir>/fhttp/payloads`; alternate payload-set root for fhttp. |
+| `II_FNC_SET_DIR` | `<module dir>/fnc/payloads`; alternate payload-set root for fnc. |
 
 Sources: [module framework](../src/zsh/lib/ordinary_module.zsh),
 [shared picker](../src/zsh/lib/ordinary_pick.zsh),

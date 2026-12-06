@@ -31,8 +31,8 @@ test-go
 test-payload-render-shared
 test-payload-routing
 test-module
-test-fast-http-cmdgen
-test-fast-nc-cmdgen
+test-fhttp
+test-fnc
 test-fzf-modes-tmux
 test-web-helpers
 test-combo-launch
@@ -56,8 +56,8 @@ a `build` prerequisite even when their current test path is ordinary Zsh.
 | `payload-render-shared` | `test-payload-render-shared` | Zsh ordinary/tmux modes against shared fixture, report color |
 | `payload-routing` | `test-payload-routing` | Ordinary actions and internal Go handoff using a fake helper |
 | `module` | `test-module` | Module help, listing, lazy load, argument passthrough, failure statuses |
-| `fast-http-cmdgen` | `test-fast-http-cmdgen` | HTTP cmdgen upload and download: per-shell command blocks, port scan 80-84, variable resolution, core lfile picker, ii-loot landing and --ldir; fake fzf/locate/python3/uploadserver |
-| `fast-nc-cmdgen` | `test-fast-nc-cmdgen` | nc cmdgen upload and download: per-shell target commands (powershell cmd /c wrap), non-contiguous port list, byte-count hint, ii-loot landing with (N) rename, picker; fake fzf/locate/python3/nc; both modules coexist in one shell |
+| `fhttp` | `test-fhttp` | HTTP cmdgen upload and download: --os prompt flow, per-shell command blocks, port probe 81-91 before the lfile prompt, lfile path prompt + nnn-like dir browser (select/descend/../Esc abort), variable resolution, rdir default summary/confirm, pick-path flow (Enter/KW/y/edit), --pic single/zero/picker, rendered variable report, ii-loot landing and --ldir; fake fzf/python3/uploadserver |
+| `fnc` | `test-fnc` | nc cmdgen upload and download: --os prompt flow, per-shell target commands (powershell cmd /c wrap), non-contiguous port list, byte-count hint, ii-loot landing with (N) rename, pick-path flow (Enter/KW/y/edit), --pic single/zero/picker, rendered variable report; fake fzf/locate/python3/nc; both modules coexist in one shell |
 | `fzf-modes-tmux` | `test-fzf-modes-tmux` | Real fzf normal/search/Escape behavior |
 | `web-helpers` | `test-web-helpers` | Web-root routing, links, inspection and containment |
 | `combo-launch` | `test-combo-launch` | Constructed popup command with one helper invocation; tmux is mocked |
@@ -70,10 +70,11 @@ a `build` prerequisite even when their current test path is ordinary Zsh.
 | `load-all-tmux` | `test-load-all-tmux` | Pane review, current-shell load and dispatch |
 | `get-tmux` | `test-get-tmux` | Get matching and copy |
 | `clipboard-tmux` | `test-clipboard-tmux` | Clipboard policy and transport contracts |
-| `tmux-install` | `test-tmux-install` | Alias install, preservation, conflict, force and migration |
+| `tmux-install` | `test-tmux-install` | Alias, leader key and shortcut table install; per-item preservation, conflict, force and migration |
 | `tmux-status` | `test-tmux-status` | Read-only status fixture |
-| `tmux-popup` | `test-tmux-popup` | Zsh popup input and literal transport |
+| `tmux-popup` | `test-tmux-popup` | Zsh popup input, execute literal transport and copy mode |
 | `tmux-popup-interactive` | `test-tmux-popup-interactive` | Popup editor interaction/cancellation |
+| `tmux-shortcuts` | `test-tmux-shortcuts` | Attached-client key sequences: prefix+u then p (copy) and e (execute) through real display-popups |
 | `payload-input-usage-tmux` | `test-payload-input-usage-tmux` | `pic`/`pie`/`pice`, confirmation and current-shell input execution |
 
 To run every current contract directly, without invoking Make's Go build
@@ -185,14 +186,14 @@ scp -r export/ii USER@HOST:~/path/to/iitest/ii
 
 Notes from manual testing:
 
-- Run `fast-http-cmdgen upload` in the **foreground** of a pane (watch the log,
+- Run `fhttp upload` in the **foreground** of a pane (watch the log,
   Ctrl-C to stop). Backgrounding it with `&` suspends on the rdir confirmation
   prompt (`suspended (tty input)`); add `</dev/null` or an explicit `--rdir` to
   run it backgrounded.
-- `fast-http-cmdgen upload --lfile ./x` serves the **whole directory** containing
+- `fhttp upload --lfile ./x` serves the **whole directory** containing
   `x` (with listing). Test from a subdirectory that holds only delivery files,
   or use an absolute path to a dedicated dir.
-- `fast-nc-cmdgen` listeners use `-q 0`, so both sides auto-exit when the
+- `fnc` listeners use `-q 0`, so both sides auto-exit when the
   transfer finishes (verified on Kali nc v1.10); Ctrl-C aborts at any time.
   Compare the printed byte count against the target file size to verify
   completeness.
@@ -222,7 +223,7 @@ bundled modules and their contracts:
 | Check | Result |
 | --- | --- |
 | Zsh syntax for plugin, libraries, modules and both module contracts | Passed |
-| `test/contract/fast-http-cmdgen` and `fast-nc-cmdgen`, including new `--pic` single/zero/picker, `--connect` TLKC and nc-path-default cases | Passed, each exit 0 |
+| `test/contract/fhttp` and `fnc`, including new `--pic` single/zero/picker, `--connect` TLKC and nc-path-default cases | Passed, each exit 0 |
 | Full contract suite invoked directly | All passed except two environment failures: `fzf-modes-tmux` (no fzf installed here) and intermittent `payload-input-usage-tmux` (tmux timing race; also fails on pristine HEAD) |
 | Live TLKC standby demo with real nc: Kali retries, target listener starts ~3s later, transfer completes | Passed; received file byte-identical to sent |
 | Go formatting, vet, unit tests, fresh build/package | Not run: Go executable unavailable in this environment |
@@ -246,3 +247,49 @@ available in the environment:
 
 Observed tools: Zsh 5.9, tmux 3.4, fzf 0.74.3, Go 1.27.1. These results describe
 this review only; repeat relevant checks after a code change.
+
+## Verification of module `--os`/pick-path work (2026-12-04)
+
+Against HEAD `9a5eae8` plus uncommitted changes to both bundled modules,
+`ordinary_pick.zsh`, and the two module contracts:
+
+| Check | Result |
+| --- | --- |
+| Zsh syntax for plugin, libraries, modules and both module contracts | Passed |
+| `test/contract/fhttp` (39 cases) and `fnc` (33 cases), including the new `--os` prompt flow, pick-path Enter/KW/y/edit actions, fuzz keyword across shells, rdir default summary, rendered variable report and clipboard-copy capture | Passed, each exit 0 |
+| Remaining contract suite invoked directly (`payload-render-shared`, `payload-routing`, `module`, `fzf-modes-tmux`, `web-helpers`, `combo-launch`, `run both`) | Passed, each exit 0 |
+| Go formatting, vet, unit tests, fresh build/package | Not run: Go executable unavailable in this environment |
+
+Bugs fixed along the way: a pick-path/`--pic` copy captured the rendered file
+value instead of the command (the entry-file helper overwrote `REPLY`); a zsh 5.9
+double-`local` redeclaration printed `picked=''` to stdout; `$+commands[path]`
+does not test absolute editor paths, so the edit action needed an `-x` check;
+and assoc-array key order made the rendered report line nondeterministic (now
+sorted). Note for future debugging: a `set -u` violation inside a function aborts
+the whole shell without firing the ERR trap, and xtrace output lands in whatever
+stderr the traced command redirects to.
+
+## Verification of module renames + fhttp lfile flow (2026-12-06)
+
+Renames `fast-http-cmdgen`→`fhttp`, `fast-nc-cmdgen`→`fnc` across module files,
+payload dirs, contracts, Make targets (`test-fhttp`/`test-fnc`) and docs/demo;
+plus the new fhttp lfile flow: port probe 81–91 runs before any prompt, then an
+`lfile path [Enter=dir picker]> ` prompt whose empty answer opens the core
+nnn-like directory browser (`ii_pick_dir_file`: descend/select files, `../` to
+climb back, Esc aborts). The old bins/locate local-file picker stays in the core
+but is now only wired into fnc.
+
+| Check | Result |
+| --- | --- |
+| Zsh syntax for plugin, libraries, modules and both module contracts | Passed |
+| `test/contract/fhttp` (43 cases: typed-path prompt with port-probe ordering, picker select/descend/climb-up/Esc-abort, non-tty status-2 hint) and `fnc` (33 cases) | Passed, each exit 0 |
+| Remaining suite invoked directly (`ordinary-set`, `payload-render-shared`, `payload-routing`, `module`, `fzf-modes-tmux`, `web-helpers`, `combo-launch`, both tmux-popup contracts, plus the thirteen Go-dependent contracts against prebuilt `build/ii-go`) | Passed, each exit 0 |
+| Docs/demo alignment (modules.md, intro.md, testing.md, transcript, modules.html; payloads.html demo re-captured from a real run) | Done; zero stale-name residuals repo-wide |
+| fmt-check / vet / Go unit tests / fresh build+package | Not run: no Go executable in this environment |
+
+Bug fixed along the way: `local dir="${1:-$PWD}" start_dir="$dir"` as one
+statement aborted under `set -u` with "parameter not set" (the self-reference is
+not yet assigned) — split into separate statements. Contract infrastructure note:
+the fake-fzf select queue (`II_PICK_FZF_SELECT_FILE`) now feeds both expect-mode
+pickers and plain-accept calls (the dir browser), one pattern consumed per fzf
+invocation, first substring match against the entry list wins.

@@ -23,7 +23,7 @@
   <p class="lede">
     Zsh plugin + Go helper。共享狀態放在<b>目前 tmux session</b> 的 <code>ii_*</code> 環境變數裡，
     沒有 daemon、沒有狀態檔。以下每頁是一個功能的靜態圖示：終端機動畫會捲入視窗時自動播放，可隨時重播。
-    指令與輸出皆對照目前實作（commit <code>bd8c015</code> + module <code>--pic</code>/<code>--connect</code> 工作）。
+    指令與輸出皆對照目前實作（commit <code>bd8c015</code> + module <code>--os</code>/pick-path、<code>--pic</code>/<code>--connect</code> 工作）。
   </p>
 
   <div class="cards">
@@ -38,9 +38,9 @@
       <p>存檔模板或貼上輸入，<code>%name%</code>/<code>${name}</code> token 解析成變數值；複製、執行、寫入 /www。</p>
     </a>
     <a class="card" href="modules.html">
-      <span class="tag">ii m · --pic · --connect</span>
+      <span class="tag">ii m · --os · --pic · --connect</span>
       <h3>Modules 傳輸指令產生器</h3>
-      <p>fast-http-cmdgen 與 fast-nc-cmdgen：依 shell 產生 target 端指令、啟動本地 backend；<code>--pic</code> 選法複製、<code>--connect</code> TLKC standby。</p>
+      <p>fhttp 與 fnc：依 os/shell 產生 target 端指令、啟動本地 backend；pick-path flow（Enter/KW/y）、<code>--pic</code> 選法複製、<code>--connect</code> TLKC standby。</p>
     </a>
     <a class="card" href="workflows.html">
       <span class="tag"># flow: 1 · Go helper</span>

@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="index.html"><img src="../asset/ii-icon2.png" alt="" width="20" height="20">ii<span class="ver">v0.2.12</span></a>
+  <a class="brand" href="index.html"><img src="../asset/ii-icon2.png" alt="" width="20" height="20">ii<span class="ver">v0.2.13</span></a>
   <nav>
     <a href="variables.html">Variables</a>
     <a href="payloads.html">Payloads</a>
@@ -19,12 +19,14 @@
   </nav>
 </header>
 <main>
-  <h1>tmux Integration — 原生 <code>:ii</code> popup</h1>
+  <h1>tmux Integration — 原生 <code>:ii</code> popup + shortcut keys</h1>
   <p class="lede">
-    在 tmux 內 source ii 會安裝<b>server-level 原生 command alias</b> <code>ii</code>：
-    <code>Prefix + :</code> 後輸入 <code>ii</code> 即開 Zsh input popup（90%×90%，cwd = pane path）。
-    Popup 用和 shell <code>ii pie</code> 相同的輸入編輯器，但<b>只解析 session 變數</b>、
-    送到來源 pane（不在 popup 內 eval）、需要 <code>y</code> 確認、從不複製。
+    在 tmux 內 source ii 會自動安裝<b>三個 server-level 項目</b>（各自獨立）：
+    (1) 原生 command alias <code>ii</code>——<code>Prefix + :</code> 後輸入 <code>ii</code> 開 execute popup、
+    輸入 <code>ii pic</code> 開 copy popup；(2) shortcut leader key（預設 <code>Prefix + u</code>）切到
+    <code>ii-shortcuts</code> key table；(3) 該 table：<code>p</code> = copy、<code>e</code> = execute。
+    Popup 用和 shell <code>ii pie</code> 相同的輸入編輯器，但<b>只解析 session 變數</b>、作用在來源 pane
+    （不在 popup 內 eval）；execute 要 <code>y</code> 確認、從不複製，copy 只渲染+複製。
   </p>
 
   <div class="demo" data-scene="tmux">
@@ -37,22 +39,26 @@
     </div>
   </div>
 
-  <h2>安裝 / 刷新規則（source 時）</h2>
+  <h2>安裝 / 刷新規則（source 時，逐項目）</h2>
   <table class="kv">
     <tr><th>觀察到的狀態</th><th>行為</th></tr>
     <tr><td>tmux 外、或 integration disabled</td><td>skip</td></tr>
-    <tr><td>marker 與生成的 alias 完全一致</td><td>保留 alias；做 legacy cleanup</td></tr>
+    <tr><td>marker + alias + leader binding + p/e bindings 全部一致</td><td>全保留；做 legacy cleanup</td></tr>
     <tr><td>沒有名為 <code>ii</code> 的 alias</td><td>從 index 100 起找第一個空位安裝</td></tr>
-    <tr><td>marker index 上的 alias 被認出是 legacy ii-owned</td><td>以目前 helper 取代</td></tr>
-    <tr><td>其他 <code>ii</code> alias + force=1</td><td>在原 index 取代</td></tr>
-    <tr><td>其他 <code>ii</code> alias、無 force</td><td>保留；每個 schema/helper 只發一次 conflict notice</td></tr>
+    <tr><td>marker index 上的 alias 被認出是 ii-owned（含 legacy）</td><td>以目前 helper path/title 取代</td></tr>
+    <tr><td>其他 <code>ii</code> alias + force=1</td><td>在原 index 取代；無 force 則保留並發一次 notice</td></tr>
+    <tr><td>leader key 未綁 / 綁著 owned 的 <code>switch-client -T ii-shortcuts</code> / force=1</td><td>綁定 leader</td></tr>
+    <tr><td>leader key 被外部佔用、無 force</td><td>保留；發一次 notice（alias 與 shortcuts 仍會裝）</td></tr>
+    <tr><td>設定的 leader key 變了</td><td>解綁先前 owned 的舊 leader key</td></tr>
+    <tr><td>p/e 一致 / 未綁 / owned / force=1</td><td>綁定 display-popup 命令；外部佔用則保留並發 notice</td></tr>
   </table>
 
   <h2>重點</h2>
   <ul class="points">
-    <li><b>兩個入口不等價</b>：popup 只解析 session <code>ii_*</code>、送 pane、要 <code>y</code>、不 copy；shell <code>ii pie</code> 用當前 shell 渲染/eval、Enter 也算接受。</li>
-    <li><b>配置</b>：<code>II_TMUX_INTEGRATION=0</code> 跳過 setup（<b>不會移除已裝的 alias</b>）；<code>II_TMUX_INTEGRATION_FORCE=1</code> 才取代衝突的 <code>ii</code> alias；都要在 load 前設。alias 是 server-wide，session 變數是 session-scoped。</li>
-    <li><b>marker</b>：<code>@ii_integration_marker = version=3 index=N helper=ABS_PATH</code>——<code>version=3</code> 是整合 schema 版本，不是產品版本。ownership 偵認 legacy 字串 <code>__tmux_popup</code>/<code>ii-tmux-input</code>/<code>ii-tmux-pice</code>，但<b>不</b>認「用目前名稱的過期 alias」→ 可能顯示 <code>conflict</code> 而不自動刷新；先看 <code>ii tmux status</code>，確定要換才 force。</li>
+    <li><b>入口不等價</b>：popup 只解析 session <code>ii_*</code>、作用來源 pane、execute 要 <code>y</code>；shell <code>ii pie</code> 用當前 shell 渲染/eval、Enter 也算接受。copy popup（<code>ii pic</code> / <code>p</code>）只渲染+複製，不碰 pane。</li>
+    <li><b>配置</b>：<code>II_TMUX_INTEGRATION=0</code> 跳過 setup（<b>不會移除已裝項目</b>）；<code>II_TMUX_INTEGRATION_FORCE=1</code> 取代衝突項目；<code>II_TMUX_LEADER_KEY=F2</code> 換 leader key（單一字元名）。都要在 load 前設。三個項目都是 server-wide。</li>
+    <li><b>marker</b>：<code>@ii_integration_marker = version=4 index=N leader=KEY helper=ABS_PATH</code>——<code>version=4</code> 是整合 schema，不是產品版本。ownership 偵認 legacy 字串 <code>__tmux_popup</code>/<code>ii-tmux-input</code>/<code>ii-tmux-pice</code>，但<b>不</b>認「用目前名稱的過期 alias」→ 可能顯示 <code>conflict</code>；先看 <code>ii tmux status</code>，確定要換才 force。</li>
+    <li><b>helper 自解析來源</b>：<code>display-popup</code> 只對 <code>-d</code>/<code>-T</code> 做 format expansion、<b>不</b>展開 command 參數，所以 alias/binding 裡 helper path 是裸的、沒有 pane/session formats。execute mode 沒收到 pane/session 時，helper 從 popup 自己的 tmux context 解析：session 取自 <code>$TMUX</code>（socket,pid,session-number），pane = 該 session active window 的 active pane。</li>
     <li><b>popup 發送路徑</b>：驗證 pane ID + pinned session + alive → body bytes 載入 named buffer → paste（buffer 用完即刪）→ 一個最終 Enter；payload bytes 不出現在 <code>send-keys</code> 參數裡。<code>-EE</code> 讓失敗的 popup 保持可見。pane identity 檢查不代表 prompt ready。</li>
     <li><b>legacy migration</b>：只有當既有 binding 符合舊 <code>ii pice</code>/<code>ii-tmux-pice</code> dispatcher signature 才還原原生 command prompt；移除 global <code>@ii_colon_binding*</code> 與 session <code>@ii_dispatch_enabled</code>，不碰無關的自訂 binding。</li>
     <li><b>+x self-heal</b>：source 時先修復 helper（及 <code>ii-go</code>）被 permission-stripping 傳輸丟掉的 executable bit；修不了（唯讀安裝）才讓檢查失敗並提示。</li>
@@ -67,17 +73,23 @@ window.II_SCENES = window.II_SCENES || {};
 
 II_SCENES.tmux = [
   { k: 'cmd', s: 'ii tmux status' },
-  { k: 'out', s: 'server: /tmp/tmux-1000/default\nconfigured: default\ncommand alias: <span class="c-green">installed</span>\ncommand: ii\nhelper: ~/.local/share/ii/script/ii-tmux-popup\nPrefix+: native or user-defined' },
-  { k: 'note', s: 'read-only；alias state = installed | missing | stale | conflict（marker @ii_integration_marker version=3）' },
-  { k: 'cmd', s: ':ii', d: 600 },
-  { k: 'note', s: 'Prefix + : 輸入 ii → display-popup -EE 90%×90%，cwd = pane path；Zsh runtime（不是 Go helper）' },
-  { k: 'out', s: '<span class="c-dim">target %3 (window 2: recon) · fg zsh</span>' },
+  { k: 'out', s: 'server: /tmp/tmux-1000/default\nconfigured: default\ncommand alias: <span class="c-green">installed</span>\ncommand: ii\nhelper: ~/.local/share/ii/script/ii-tmux-popup\nshortcut leader: <span class="c-green">installed</span> (prefix+u)\nshortcut table: <span class="c-green">installed</span>\nPrefix+: native or user-defined' },
+  { k: 'note', s: 'read-only；alias / leader / table 各自 installed | missing | stale | conflict（marker @ii_integration_marker version=4）' },
+  { k: 'cmd', s: ':ii pic', d: 600 },
+  { k: 'note', s: 'Prefix + : 輸入 ii pic → display-popup -EE 90%×90%，cwd = pane path；Zsh runtime（不是 Go helper）' },
   { k: 'out', s: '<span class="c-green">rhost</span> used from ii: 203.0.113.50' },
   { k: 'out', s: '' },
   { k: 'out', s: '----------------------------------------' },
   { k: 'out', s: 'echo pwned @ <span class="c-blue">203.0.113.50</span>' },
+  { k: 'out', s: '<span class="c-green">payload copied successfully</span>' },
+  { k: 'note', s: 'copy mode：只渲染+複製，不碰 pane；shortcut 版是 Prefix + u 再按 p' },
+  { k: 'cmd', s: ':ii', d: 600 },
+  { k: 'out', s: '<span class="c-dim">target %3 (window 2: recon) · fg zsh</span>' },
+  { k: 'out', s: '' },
+  { k: 'out', s: '----------------------------------------' },
+  { k: 'out', s: 'echo pwned @ <span class="c-blue">203.0.113.50</span>' },
   { k: 'out', s: 'Send and execute? [y/N] ', d: 400 },
-  { k: 'note', s: '只有 y/Y；named buffer paste + 一個最終 Enter 送進來源 pane（bytes 不在 send-keys 參數裡）' }
+  { k: 'note', s: '只有 y/Y；named buffer paste + 一個最終 Enter 送進來源 pane（bytes 不在 send-keys 參數裡）；shortcut 版是 Prefix + u 再按 e' }
 ];
 </script>
 </body>

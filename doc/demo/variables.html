@@ -42,7 +42,7 @@
     <li><b>匯入</b>：<code>ii ss NAME[,NAME...]</code>（從 shell 變數）、<code>ii sha</code>（只匯非空預設名）、<code>ii sf [PATH]</code>（dotenv 檔案，解析不 source）。</li>
     <li><b>載入</b>：<code>ii l</code> 把非空存檔值 load 進本 shell；<code>ii la</code> 列出本 window 各 pane、選定後把字面 <code>ii l</code>+Enter 送過去（目前 pane 直接本地 load）。</li>
     <li><b>讀取與複製</b>：<code>ii g FILTER</code>（<code>r</code>/<code>l</code>/<code>d</code> 展開為 rhost/lhost/domain）經 fzf 選定後<b>複製並印出</b>，不改變數；<code>ii gr</code>/<code>ii gl</code> 是快捷形式。</li>
-    <li><b>互動編輯</b>：<code>ii i</code> — fzf 選擇器，j/k 移動、/ 搜尋、i 編輯值、Enter 複製並關閉、y 複製繼續選、add new variable 行新增。</li>
+    <li><b>互動編輯</b>：<code>ii ve</code> — fzf 選擇器，j/k 移動、/ 搜尋、i 編輯值、Enter 複製並關閉、y 複製繼續選、add new variable 行新增。</li>
     <li><b>檔案輸出</b>：<code>ii vo [PATH]</code>（預設 <code>.env</code>）寫出可 source 的 dotenv；已存在時先 diff 再問 Y（更新+補缺）/ C（覆蓋管理名）/ N（取消），原子替換。</li>
     <li><b>export 大小寫</b>：<code>II_EXPORT_CASE=lower|upper|both</code>（預設 lower）；<code>ii u NAME</code> 同時移除 tmux 條目與 shell 兩種大小寫形式，<code>ii u -a</code> 需 <code>y</code> 確認。</li>
   </ul>

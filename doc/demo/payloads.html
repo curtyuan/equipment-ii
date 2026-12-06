@@ -21,7 +21,7 @@
 <main>
   <h1>Payloads — 模板渲染、複製、執行、寫檔</h1>
   <p class="lede">
-    兩種來源：<b>存檔模板</b>（<code>payloads/</code> 下的 TSV 目錄，fzf 選擇）與<b>貼上輸入</b>（ZLE reader）。
+    兩種來源：<b>存檔模板</b>（<code>payloads/</code> 下的純文字檔，fzf 選擇）與<b>貼上輸入</b>（ZLE reader）。
     Token 是純文字替換——<code>%name%</code>、<code>$name</code>、<code>${name}</code> 解析成小寫變數值；
     shell 非空值優先於 tmux 值。
   </p>
@@ -57,6 +57,7 @@
     <li><b>寫檔 <code>-o</code></b>：裸 <code>-o</code>→<code>/www/p/att.txt</code>、<code>-o name.txt</code>→<code>/www/name.txt</code>、目錄或明確路徑照寫；父目錄自動建立、原子替換。<b>寫檔發生在確認/複製之前</b>，之後取消不會回滾。</li>
     <li><b>web-root helpers</b>（需 <code>II_WWW_ROOT</code>，預設 <code>/www</code>）：<code>ii p -w file PATH</code> 渲染並建 symlink、<code>-w ln</code> fzf 選目錄建連結、<code>-w ls</code> 列樹、<code>-w search [FILTER]</code> 選條目印路徑分析。</li>
     <li><b>輸入 reader</b>：Enter 送出、Alt-Enter 換行、Esc 取消（rc 130）、bracketed paste 多行進同一 buffer；stream 模式到 EOF 或獨立 <code>:w</code> 結束，<code>:q</code>/<code>:q!</code> 取消。</li>
+    <li><b>fzf 版本</b>：選擇器綁定 <code>hide-input</code>/<code>show-input</code>，需要 fzf ≥ 0.59；舊版（如 debian 的 0.44）會報 <i>unknown action: hide-input</i>。</li>
   </ul>
 
   <p class="src">Owning doc：<a href="../payloads.md">doc/payloads.md</a> · token 文法：<a href="../payload-schema.md">doc/payload-schema.md</a> · 實作：<code>src/zsh/lib/ordinary_payload.zsh</code>、<code>ordinary_payload_render.zsh</code></p>
@@ -67,14 +68,14 @@
 window.II_SCENES = window.II_SCENES || {};
 
 II_SCENES.stored = [
-  { k: 'cmd', s: 'ii p nc64' },
-  { k: 'note', s: 'fzf 選擇器掃 payloads/ 目錄；keyword 先過濾，Enter = render+print' },
-  { k: 'out', s: '<span class="c-green">rhost</span> used from ii: 203.0.113.50\n<span class="c-green">lhost</span> used from ii: 10.8.0.2\nfast-nc/nc64.cmd' },
+  { k: 'cmd', s: 'ii p nc' },
+  { k: 'note', s: 'fzf selector scans payloads/ directory; keyword prefilters first, Enter = render+print (list shows relative paths + cat preview)' },
+  { k: 'out', s: '<span class="c-green">file</span> used from shell: payload.bin\n<span class="c-green">rhost</span> used from shell: 203.0.113.50\n<span class="c-green">rport</span> used from shell: 444\nscript/tools/trans/nc' },
   { k: 'out', s: '' },
-  { k: 'out', s: 'nc.exe <span class="c-blue">192.0.2.10</span> 443 > %TEMP%\\nc64.exe' },
-  { k: 'cmd', s: 'ii pc curl', d: 500 },
-  { k: 'note', s: '選擇器按 y = copy 動作：複製渲染結果（不含 report）' },
-  { k: 'out', s: 'payload copied successfully\n\n<span class="c-green">rhost</span> used from ii: 203.0.113.50\nfast-http/curl.cmd' }
+  { k: 'out', s: 'nc <span class="c-blue">203.0.113.50</span> <span class="c-blue">444</span> &lt; "payload.bin"' },
+  { k: 'cmd', s: 'ii pc iwr', d: 500 },
+  { k: 'note', s: 'pc = copy mode (same as pressing y inside the selector): copies the rendered result, then prints report + relative path' },
+  { k: 'out', s: 'payload copied successfully\n\n<span class="c-green">file</span> used from shell: payload.bin\nscript/tools/trans/powershell/iwr' }
 ];
 
 II_SCENES.pasted = [

@@ -22,7 +22,7 @@ PACKAGE_LIBS := \
 	$(ZSH_DIR)/lib/ordinary_help.zsh
 export GOCACHE := $(CURDIR)/$(BUILD_DIR)/.gocache
 
-.PHONY: all build package fmt-check vet test test-go test-contract test-ordinary-set-tmux test-payload-render-shared test-payload-routing test-module test-fast-http-cmdgen test-fast-nc-cmdgen test-fzf-modes-tmux test-web-helpers test-combo-launch test-entry-tmux test-variables-tmux test-variable-output-tmux test-variable-mutations-tmux test-set-tmux test-unset-all-tmux test-load-all-tmux test-get-tmux test-clipboard-tmux test-tmux-install test-tmux-popup test-tmux-popup-interactive test-tmux-status test-payload-input-usage-tmux clean
+.PHONY: all build package fmt-check vet test test-go test-contract test-ordinary-set-tmux test-payload-render-shared test-payload-routing test-module test-fast-http-cmdgen test-fast-nc-cmdgen test-fzf-modes-tmux test-web-helpers test-combo-launch test-entry-tmux test-variables-tmux test-variable-output-tmux test-variable-mutations-tmux test-set-tmux test-unset-all-tmux test-load-all-tmux test-get-tmux test-clipboard-tmux test-tmux-install test-tmux-popup test-tmux-popup-interactive test-tmux-shortcuts test-tmux-status test-payload-input-usage-tmux clean
 
 all: package
 
@@ -125,6 +125,9 @@ test-tmux-popup:
 
 test-tmux-popup-interactive:
 	./test/contract/tmux-popup-interactive
+
+test-tmux-shortcuts: build
+	II_GO_BIN="$(CURDIR)/$(II_GO)" ./test/contract/tmux-shortcuts
 
 test-tmux-status: build
 	II_GO_BIN="$(CURDIR)/$(II_GO)" ./test/contract/tmux-status

@@ -1,4 +1,6 @@
 configured: default
 command alias: installed
 command: ii
+shortcut leader: installed (prefix+u)
+shortcut table: installed
 Prefix+: native or user-defined

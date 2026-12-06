@@ -30,7 +30,17 @@ wait_for() {
 }
 
 start_case() {
+  local probe
   tmux -S "$socket" kill-server 2>/dev/null || true
+  # tmux leaves the socket file after the server exits and kill-server returns
+  # before the process is fully gone; a new-session issued in that window
+  # connects to the dying listener and fails with "server exited unexpectedly".
+  # Wait until no live server answers on the socket.
+  for _ in {1..200}; do
+    probe="$(tmux -S "$socket" has-session 2>&1)" || true
+    [[ "$probe" == *'no server running'* ]] && break
+    sleep 0.05
+  done
   tmux -f /dev/null -S "$socket" new-session -d -s payload-input-contract -x 110 -y 36 'zsh -f'
   tmux -S "$socket" set-environment -t payload-input-contract ii_rhost 192.0.2.55
   send_line "cd ${(q)root} && II_CONFIG_FILE=/dev/null && II_GO_BIN=${(q)root}/build/ii-go && II_CLIP_BACKEND=tmux && source ./src/zsh/ii.plugin.zsh && print -r -- CASE_READY"

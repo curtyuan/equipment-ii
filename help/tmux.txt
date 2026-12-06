@@ -6,11 +6,27 @@ Aliases:
 Help:
   ii help tmux
 
-The tmux command alias is installed automatically when the plugin loads inside
-tmux. It adds ii to tmux's native Prefix + : command prompt without replacing
-that key binding. Enter ii at the prompt to open an isolated payload popup.
+When the plugin loads inside tmux it installs three items automatically, each
+independently:
 
-Set II_TMUX_INTEGRATION=0 before loading the plugin to disable automatic setup.
-If another tmux command alias already owns the name ii, ii leaves it unchanged;
-set II_TMUX_INTEGRATION_FORCE=1 to replace that conflicting alias. Status is
-read-only and reports the command alias, native Prefix+: binding, and helper.
+1. The command alias ii for tmux's native Prefix + : prompt. Enter ii to open
+   an execute popup that renders the payload, asks for confirmation, then sends
+   and runs it in the originating pane. Enter ii pic to open a copy popup that
+   renders and copies without touching the pane.
+
+2. A shortcut leader key, Prefix + u by default, which switches the client into
+   the ii-shortcuts key table. Set II_TMUX_LEADER_KEY to another single key
+   name to change it before loading the plugin.
+
+3. The ii-shortcuts key table: p opens the copy popup, e opens the execute
+   popup.
+
+A conflict on one item (an existing alias named ii, an occupied leader key, or
+foreign p/e bindings) leaves that item unchanged and prints a notice; the other
+items still install. Set II_TMUX_INTEGRATION_FORCE=1 to replace conflicting
+items, or II_TMUX_INTEGRATION=0 before loading the plugin to skip automatic
+setup entirely.
+
+ii tmux status is read-only. It reports the server socket, configuration mode,
+command alias state, shortcut leader and table state, helper path, and whether
+Prefix + : still uses the native command prompt.

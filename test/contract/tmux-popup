@@ -43,4 +43,41 @@ grep -F 'ii: target pane' "${tmp_dir}/missing.err" || {
   exit 1
 }
 
-printf 'Zsh tmux popup execute contract passed\n'
+# Copy mode (pic): renders, copies to the clipboard hook, never touches the pane.
+printf 'echo ZSH_COPY_FIRST\necho $rhost\n:w\n' | \
+  II_CLIP_CMD="cat > ${tmp_dir}/clip1" "$helper" pic "$pane" "$session" \
+  >"${tmp_dir}/copy.out" 2>"${tmp_dir}/copy.err"
+grep -Fx 'payload copied successfully' "${tmp_dir}/copy.out"
+[[ ! -s "${tmp_dir}/copy.err" ]]
+grep -Fx 'echo ZSH_COPY_FIRST' "${tmp_dir}/clip1"
+grep -Fx 'echo GO_POPUP_OK' "${tmp_dir}/clip1"
+pane_output="$(tmux -S "$socket" capture-pane -p -t "$pane" -S -80)"
+[[ "$pane_output" != *ZSH_COPY_FIRST* ]]
+
+# Copy mode cancel: :q returns success with no clipboard write.
+printf ':q\n' | II_CLIP_CMD="cat > ${tmp_dir}/clip2" \
+  "$helper" pic "$pane" "$session" \
+  >"${tmp_dir}/cancel.out" 2>"${tmp_dir}/cancel.err"
+grep -Fx 'cancelled' "${tmp_dir}/cancel.out"
+grep -Fx 'ii: input cancelled' "${tmp_dir}/cancel.err"
+
+# Copy mode empty input is rejected.
+set +e
+printf '\n' | II_CLIP_CMD="cat > ${tmp_dir}/clip3" \
+  "$helper" pic "$pane" "$session" \
+  >"${tmp_dir}/empty.out" 2>"${tmp_dir}/empty.err"
+status=$?
+set -e
+[[ "$status" == 1 ]]
+grep -Fx 'ii: input is empty' "${tmp_dir}/empty.err"
+
+# Unknown mode is rejected before any input is read.
+set +e
+printf 'x\n' | "$helper" bogus "$pane" "$session" \
+  >"${tmp_dir}/mode.out" 2>"${tmp_dir}/mode.err"
+status=$?
+set -e
+[[ "$status" == 2 ]]
+grep -Fx 'ii: unsupported tmux input popup mode: bogus' "${tmp_dir}/mode.err"
+
+printf 'Zsh tmux popup execute and copy contract passed\n'

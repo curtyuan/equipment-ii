@@ -13,46 +13,88 @@ export TMUX="${socket},${server_pid},0"
 export TMUX_PANE="$pane"
 export II_GO_BIN="${II_GO_BIN:-${repo_dir}/build/ii-go}"
 
+helper="${repo_dir}/src/zsh/script/ii-tmux-popup"
+
 ensure() {
   II_CONFIG_FILE=/dev/null II_GO_ROOT="$repo_dir" II_GO_BIN="$II_GO_BIN" \
     zsh -f -c 'source "$1"; ii_zsh_tmux_ensure' zsh "${repo_dir}/src/zsh/ii.plugin.zsh" \
     >"${tmp_dir}/ensure.out" 2>"${tmp_dir}/ensure.err"
 }
 
+# Print the command bound to a key in a tmux key table (list-keys rendering).
+binding() {
+  tmux -S "$socket" list-keys -T "$1" 2>/dev/null \
+    | awk -v k="$2" '$4 == k { out = ""; for (i = 5; i <= NF; i++) out = out (i > 5 ? " " : "") $i; print out }'
+}
+
 ensure
 alias_value="$(tmux -S "$socket" show-option -sv 'command-alias[100]')"
-[[ "$alias_value" == ii=display-popup*"${repo_dir}/src/zsh/script/ii-tmux-popup"*"execute"*"#{pane_id}"*"#{session_id}"* ]]
+# The helper path is the last token: display-popup does not format-expand its
+# command arguments, so no pane/session formats may follow it.
+[[ "$alias_value" == ii=display-popup*"$helper" ]]
 marker="$(tmux -S "$socket" show-option -gqv @ii_integration_marker)"
-[[ "$marker" == "version=3 index=100 helper=${repo_dir}/src/zsh/script/ii-tmux-popup" ]]
+[[ "$marker" == "version=4 index=100 leader=u helper=${helper}" ]]
 [[ ! -s "${tmp_dir}/ensure.err" ]]
+
+# Leader key and shortcut table are installed alongside the alias.
+[[ "$(binding prefix u)" == 'switch-client -T ii-shortcuts' ]]
+[[ "$(binding ii-shortcuts p)" == display-popup*"ii pic "*"$helper"*pic ]]
+[[ "$(binding ii-shortcuts e)" == display-popup*"ii pie "*"$helper"*pie ]]
 
 ensure
 [[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == "$alias_value" ]]
 [[ ! -s "${tmp_dir}/ensure.err" ]]
 
+# Alias conflict: the alias is preserved, but leader and shortcuts still install.
 tmux -S "$socket" set-option -s 'command-alias[100]' 'ii=display-message user-owned'
 tmux -S "$socket" set-option -gu @ii_integration_marker
 ensure
 grep -Fx "ii: tmux command alias 'ii' is already defined; ii popup alias was not installed" \
   "${tmp_dir}/ensure.err"
 [[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == 'ii=display-message user-owned' ]]
+[[ "$(binding prefix u)" == 'switch-client -T ii-shortcuts' ]]
+[[ "$(binding ii-shortcuts p)" == display-popup*"ii pic "*"$helper"*pic ]]
 
 ensure
 [[ ! -s "${tmp_dir}/ensure.err" ]]
 
 II_TMUX_INTEGRATION_FORCE=1 ensure
-[[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == ii=display-popup*"${repo_dir}/src/zsh/script/ii-tmux-popup"* ]]
+[[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == ii=display-popup*"$helper"* ]]
 
-tmux -S "$socket" set-option -s 'command-alias[100]' 'ii=display-message disabled-check'
-II_TMUX_INTEGRATION=0 ensure
-[[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == 'ii=display-message disabled-check' ]]
+# Leader conflict: the prefix key is preserved, but the alias still installs.
+tmux -S "$socket" set-option -gu @ii_integration_conflict_notice
+tmux -S "$socket" bind-key -T prefix u run-shell 'echo user-owned'
+ensure
+grep -Fx "ii: tmux prefix key 'u' is already bound; ii shortcut leader was not installed" \
+  "${tmp_dir}/ensure.err"
+# list-keys renders spaced arguments double-quoted.
+[[ "$(binding prefix u)" == run-shell*user-owned* ]]
+[[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == ii=display-popup*"$helper"* ]]
 
+# Configured leader key: F2 binds instead of u, and the old owned key is dropped.
+tmux -S "$socket" unbind-key -T prefix u
 tmux -S "$socket" set-option -su 'command-alias[100]'
 tmux -S "$socket" set-option -gu @ii_integration_marker
 tmux -S "$socket" set-option -gu @ii_integration_conflict_notice
 ensure
-[[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == ii=display-popup*"${repo_dir}/src/zsh/script/ii-tmux-popup"* ]]
+[[ "$(binding prefix u)" == 'switch-client -T ii-shortcuts' ]]
+II_TMUX_LEADER_KEY=F2 ensure
+[[ "$(binding prefix F2)" == 'switch-client -T ii-shortcuts' ]]
+[[ -z "$(binding prefix u)" ]]
 [[ "$(tmux -S "$socket" show-option -gqv @ii_integration_marker)" == \
-  "version=3 index=100 helper=${repo_dir}/src/zsh/script/ii-tmux-popup" ]]
+  "version=4 index=100 leader=F2 helper=${helper}" ]]
 
-printf 'tmux alias installation contracts passed\n'
+II_TMUX_INTEGRATION=0 ensure
+[[ "$(binding prefix F2)" == 'switch-client -T ii-shortcuts' ]]
+
+# Migration back to the default leader: u binds, owned F2 is dropped.
+tmux -S "$socket" set-option -su 'command-alias[100]'
+tmux -S "$socket" set-option -gu @ii_integration_conflict_notice
+ensure
+[[ "$(tmux -S "$socket" show-option -sv 'command-alias[100]')" == ii=display-popup*"$helper"* ]]
+[[ "$(binding prefix u)" == 'switch-client -T ii-shortcuts' ]]
+[[ -z "$(binding prefix F2)" ]]
+[[ "$(tmux -S "$socket" show-option -gqv @ii_integration_marker)" == \
+  "version=4 index=100 leader=u helper=${helper}" ]]
+
+printf 'tmux alias and shortcut installation contracts passed\n'

@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+tmp_dir="$(mktemp -d)"
+socket="${tmp_dir}/tmux.sock"
+trap 'tmux -S "$socket" kill-server 2>/dev/null || true; command rm -rf -- "$tmp_dir"' EXIT
+
+command -v python3 >/dev/null
+
+tmux -f /dev/null -S "$socket" new-session -d -s tmux-shortcuts-contract -x 100 -y 30 'zsh -f'
+server_pid="$(tmux -S "$socket" display-message -p -t tmux-shortcuts-contract:0.0 '#{pid}')"
+export TMUX="${socket},${server_pid},0"
+export II_GO_BIN="${II_GO_BIN:-${repo_dir}/build/ii-go}"
+
+clip_file="${tmp_dir}/clipboard"
+: >"$clip_file"
+tmux -S "$socket" set-environment -g II_CLIP_CMD "cat > ${clip_file}"
+
+II_CONFIG_FILE=/dev/null II_GO_ROOT="$repo_dir" II_GO_BIN="$II_GO_BIN" \
+  zsh -f -c 'source "$1"; ii_zsh_tmux_ensure' zsh "${repo_dir}/src/zsh/ii.plugin.zsh"
+
+python3 - "$socket" "$clip_file" <<'PY'
+import os, pty, re, select, subprocess, sys, time
+
+S = sys.argv[1]
+CLIP = sys.argv[2]
+
+def tmux(*a):
+    return subprocess.run(["tmux", "-f", "/dev/null", "-S", S] + list(a),
+                          capture_output=True, text=True)
+
+master, slave = pty.openpty()
+proc = subprocess.Popen(["tmux", "-f", "/dev/null", "-S", S, "attach",
+                         "-t", "tmux-shortcuts-contract"],
+                        stdin=slave, stdout=slave, stderr=slave, close_fds=True)
+os.close(slave)
+
+def drain(seconds):
+    buf = b""
+    end = time.time() + seconds
+    while time.time() < end:
+        ready, _, _ = select.select([master], [], [], 0.1)
+        if ready:
+            try:
+                buf += os.read(master, 65536)
+            except OSError:
+                break
+    return buf
+
+def wait_for(needle, seconds=15.0):
+    end = time.time() + seconds
+    acc = b""
+    while time.time() < end:
+        ready, _, _ = select.select([master], [], [], 0.1)
+        if ready:
+            try:
+                chunk = os.read(master, 65536)
+            except OSError:
+                break
+            acc += chunk
+            if needle in acc:
+                return acc
+    return acc
+
+def fail(tag, data):
+    text = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07", "",
+                  data.decode(errors="replace"))
+    lines = [line for line in text.splitlines() if line.strip()]
+    sys.stderr.write(f"tmux-shortcuts: {tag} failed; client tail:\n")
+    for line in lines[-12:]:
+        sys.stderr.write("  " + line[:160] + "\n")
+    raise SystemExit(1)
+
+drain(0.8)
+
+# Prefix+u p opens the pic popup; Enter submits, copy succeeds.
+os.write(master, b"\x02"); time.sleep(0.15)
+os.write(master, b"u");  time.sleep(0.3); drain(0.2)
+os.write(master, b"p")
+out = wait_for(b"ii input> ")
+if b"ii input> " not in out:
+    fail("pic popup prompt", out)
+os.write(master, b"echo SHORTCUT_PIC_OK"); time.sleep(0.3)
+os.write(master, b"\r");  time.sleep(0.4)
+out = wait_for(b"payload copied successfully")
+if b"payload copied successfully" not in out:
+    fail("pic copy", out)
+time.sleep(1.0); drain(0.5)
+clip = open(CLIP).read()
+if clip != "echo SHORTCUT_PIC_OK":
+    sys.stderr.write(f"tmux-shortcuts: clipboard content {clip!r}\n")
+    raise SystemExit(1)
+
+# Prefix+u e opens the pie popup; y confirms, pane receives and runs it.
+os.write(master, b"\x02"); time.sleep(0.15)
+os.write(master, b"u");  time.sleep(0.3); drain(0.2)
+os.write(master, b"e")
+out = wait_for(b"ii input> ")
+if b"ii input> " not in out:
+    fail("pie popup prompt", out)
+os.write(master, b"echo SHORTCUT_PIE_OK"); time.sleep(0.3)
+os.write(master, b"\r");  time.sleep(0.5)
+out = wait_for(b"Send and execute? [y/N] ")
+if b"Send and execute?" not in out:
+    fail("pie confirm", out)
+os.write(master, b"y");  time.sleep(1.2); drain(0.6)
+
+pane_output = ""
+for _ in range(30):
+    pane_output = tmux("capture-pane", "-p", "-t", "tmux-shortcuts-contract:0.0").stdout
+    if "SHORTCUT_PIE_OK" in pane_output:
+        break
+    time.sleep(0.1)
+if "SHORTCUT_PIE_OK" not in pane_output:
+    sys.stderr.write("tmux-shortcuts: pane did not receive pie payload\n")
+    raise SystemExit(1)
+
+proc.terminate()
+PY
+
+printf 'Zsh tmux shortcut key contract passed\n'

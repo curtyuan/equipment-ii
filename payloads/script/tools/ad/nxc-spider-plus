@@ -1,0 +1,6 @@
+# description: NetExec SMB spider_plus enumeration of $rhost; credentials from slot NUM (default 1)
+NUM="${NUM:-1}"
+tuser=""; tpass=""
+UVAR="user${NUM}"; PVAR="pass${NUM}"
+tuser="${tuser:-${(P)UVAR}}"; tpass="${tpass:-${(P)PVAR}}"
+nxc smb "$rhost" -u "$tuser" -p "$tpass" --module spider_plus

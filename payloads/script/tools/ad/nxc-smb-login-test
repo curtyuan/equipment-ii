@@ -1,0 +1,6 @@
+CNUM=1
+CUSER=""
+CPASS=""
+UVAR="user${CNUM}"; PVAR="pass${CNUM}"
+CUSER="${CUSER:-${(P)UVAR}}"; CPASS="${CPASS:-${(P)PVAR}}"
+  nxc smb "$rhost" -u "$CUSER" -p "$CPASS"

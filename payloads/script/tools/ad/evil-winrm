@@ -1,0 +1,6 @@
+# description: evil-winrm connection to $rhost; credentials from slot NUM (default 1)
+NUM="${NUM:-1}"
+tuser=""; tpass=""
+UVAR="user${NUM}"; PVAR="pass${NUM}"
+tuser="${tuser:-${(P)UVAR}}"; tpass="${tpass:-${(P)PVAR}}"
+evil-winrm -i "$rhost" -u "$tuser" -p "$tpass"

@@ -43,7 +43,7 @@ wait_for_line() {
 }
 
 prefix="cd ${(q)root} && export II_CONFIG_FILE=/dev/null II_TMUX_INTEGRATION=0 II_AUTO_DETECT_LHOST=0 II_PAYLOAD_DIR=${(q)tmp_dir}/payloads && source ${(q)root}/src/zsh/ii.plugin.zsh"
-tmux -S "$socket" send-keys -t "$target" -l "$prefix && ii s rhost=example >/dev/null && ii i; print -r -- INTERACTIVE_RETURNED"
+tmux -S "$socket" send-keys -t "$target" -l "$prefix && ii s rhost=example >/dev/null && ii ve; print -r -- INTERACTIVE_RETURNED"
 tmux -S "$socket" send-keys -t "$target" Enter
 wait_for 'j/k Move  / Search  i/l Edit' >/dev/null
 tmux -S "$socket" send-keys -t "$target" /
@@ -96,16 +96,87 @@ wait_for 'j/k Move  / Search  l Expand' >/dev/null
 tmux -S "$socket" send-keys -t "$target" e
 wait_for_line 'COMBO_LAUNCH:1:script/combo/test/local-nc-test:0'
 
+# Search-mode letters are typed into the filter; e only acts in normal mode.
+screen() { tmux -S "$socket" capture-pane -p -t "$target"; }
+tmux -S "$socket" send-keys -t "$target" -l 'typeset -gi combo_launches=0; ii_zsh_combo_launch() { (( ++combo_launches )); print -r -- "COMBO_LAUNCH:$combo_launches:$1:$2"; }; ii p local-nc-test'
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'j/k Move  / Search  l Expand' >/dev/null
+tmux -S "$socket" send-keys -t "$target" /
+wait_for 'Type Filter  Esc Normal' >/dev/null
+tmux -S "$socket" send-keys -t "$target" e
+sleep 0.3
+! screen | grep -Fxq -- 'COMBO_LAUNCH:1:script/combo/test/local-nc-test:0'
+tmux -S "$socket" send-keys -t "$target" Escape
+wait_for 'j/k Move  / Search  l Expand' >/dev/null
+tmux -S "$socket" send-keys -t "$target" e
+wait_for_line 'COMBO_LAUNCH:1:script/combo/test/local-nc-test:0'
+
+# Interactive selector: y in search mode filters instead of copying; l edits after Esc.
+tmux -S "$socket" send-keys -t "$target" -l 'ii ve; print -r -- INTERACTIVE2_RETURNED'
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'j/k Move  / Search  i/l Edit' >/dev/null
+tmux -S "$socket" send-keys -t "$target" /
+wait_for 'Type Filter  Esc Normal' >/dev/null
+tmux -S "$socket" send-keys -t "$target" y
+sleep 0.3
+! screen | grep -Fq -- rhost
+tmux -S "$socket" send-keys -t "$target" Escape
+wait_for 'j/k Move  / Search  i/l Edit' >/dev/null
+tmux -S "$socket" send-keys -t "$target" l
+wait_for 'rhost value> ' >/dev/null
+tmux -S "$socket" send-keys -t "$target" -l edited-by-l
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'variable saved' >/dev/null
+tmux -S "$socket" send-keys -t "$target" h
+wait_for_line INTERACTIVE2_RETURNED
+
 tmux -S "$socket" send-keys -t "$target" -l 'ii pe local-nc-test'
 tmux -S "$socket" send-keys -t "$target" Enter
 wait_for 'j/k Move  / Search  l Expand' >/dev/null
 tmux -S "$socket" send-keys -t "$target" Enter
 wait_for_line 'COMBO_LAUNCH:2:script/combo/test/local-nc-test:0'
 
+# Ordinary payload execution: Enter at [Y/Enter] confirms (the pty delivers \n).
+tmux -S "$socket" send-keys -t "$target" -l 'ii s rhost=enter-confirm >/dev/null; ii pe ordinary'
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'j/k Move  / Search  l Expand' >/dev/null
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'Execute this payload? [Y/Enter]' >/dev/null
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for_line enter-confirm
+
 tmux -S "$socket" send-keys -t "$target" -l 'unfunction ii_zsh_combo_launch; source src/zsh/lib/ordinary_payload_render.zsh; tmux() { if [[ "$1" == display-popup ]]; then print -r -- COMBO_SINGLE_KEY_POPUP; else command tmux "$@"; fi; }; ii_zsh_combo_launch script/combo/test/local-nc-test 0'
 tmux -S "$socket" send-keys -t "$target" Enter
 wait_for 'Execute this combo workflow? [y/N]' >/dev/null
 tmux -S "$socket" send-keys -t "$target" y
 wait_for_line COMBO_SINGLE_KEY_POPUP
+
+# i opens $EDITOR on the selected payload; after quit the selector reopens.
+mkdir -p "${tmp_dir}/bin"
+print -rl -- '#!/usr/bin/env sh' "printf 'edited-by-stub\n' >> \"\$1\"" >"${tmp_dir}/bin/stub-editor"
+chmod +x "${tmp_dir}/bin/stub-editor"
+tmux -S "$socket" send-keys -t "$target" -l "export PATH=${(q)tmp_dir}/bin:\$PATH II_PAYLOAD_EDITOR=stub-editor; ii p ordinary; print -r -- EDIT_RC=\$?"
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'i edit' >/dev/null
+tmux -S "$socket" send-keys -t "$target" i
+wait_for 'edited shell/ordinary' >/dev/null
+grep -q edited-by-stub "${tmp_dir}/payloads/shell/ordinary"
+tmux -S "$socket" send-keys -t "$target" q
+wait_for_line EDIT_RC=1
+
+# probe is a top-level category; xss matches as a path component.
+mkdir -p "${tmp_dir}/payloads/probe/xss"
+print -r -- 'echo probe-xss' >"${tmp_dir}/payloads/probe/xss/basic-alert"
+tmux -S "$socket" send-keys -t "$target" -l 'ii p probe; print -r -- PROBE_RC=$?'
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'probe/xss/basic-alert' >/dev/null
+wait_for 'echo probe-xss' >/dev/null
+tmux -S "$socket" send-keys -t "$target" q
+wait_for_line PROBE_RC=1
+tmux -S "$socket" send-keys -t "$target" -l 'ii p xss; print -r -- XSS_RC=$?'
+tmux -S "$socket" send-keys -t "$target" Enter
+wait_for 'probe/xss/basic-alert' >/dev/null
+tmux -S "$socket" send-keys -t "$target" q
+wait_for_line XSS_RC=1
 
 print 'fzf search and normal mode Esc contracts passed'

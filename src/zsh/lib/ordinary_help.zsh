@@ -47,7 +47,7 @@ ii_zsh_help_topic() {
     unset|u) topic=unset ;;
     load|l|la) topic=load ;;
     get|g|gr|gl) topic=get ;;
-    interactive|i) topic=interactive ;;
+    ve) topic=interactive ;;
     clip|clipboard) topic=clipboard ;;
     tmux) topic=tmux ;;
     module|m|ml) topic=module ;;

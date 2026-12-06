@@ -51,6 +51,7 @@ Payload files:
   "# stage: ..." metadata lines are emitted as paste-safe "# --- ... ---"
   comment delimiters for combo payloads.
   The selector starts in normal mode. Press / to search; Esc returns to normal.
+  In search mode every letter is typed into the filter, including y and e.
   Use y to copy the selected rendered payload and close the selector.
   Use --copy or pc to open the same selector in copy mode. Keywords initialize
   its query; they never select or copy a best match without review.
@@ -61,6 +62,9 @@ Payload files:
   Use l to unfold the selected script into a full preview, and h to return to
   compact normal mode. In unfolded preview, j and k still move between
   payloads, Enter still renders and outputs, and q aborts.
+  Use i to open the selected payload file in $EDITOR (vi by default). When you
+  save and quit, the selector reopens with the updated preview; e then executes
+  the edited payload. Set II_PAYLOAD_EDITOR to override the editor command.
   Payload files render lowercase %name%, $name, ${name}, and ${name:t}. Shell
   values win over ii tmux values. Uppercase placeholders are left unchanged.
   Missing values keep their original token.
@@ -98,4 +102,4 @@ Web helpers:
   Set II_WWW_ROOT to override /www.
 
 Categories:
-  all, shell, script, linux, windows, sqli, xss
+  all, shell, script, probe, linux, windows, sqli, xss

@@ -12,6 +12,7 @@ print -rl -- '# flow: 1' '# stage: zsh | test' '# lane: local' '# advance: confi
 
 print -rl -- '#!/usr/bin/env sh' \
   'printf "%s\n" "$@" >"$II_FZF_ARGS_LOG"' \
+  'printf "%s\n" "${II_FZF_ESC_NORMAL_ACTIONS:-}" >>"$II_FZF_ARGS_LOG"' \
   'awk -v selected="$II_TEST_SELECT" '\''index($0, selected) { print; exit }'\''' \
   >"${tmp_dir}/bin/fzf"
 chmod +x "${tmp_dir}/bin/fzf"
@@ -41,14 +42,16 @@ grep -Fx "ii $(<"${root}/VERSION")" "${tmp_dir}/version.out"
 export rhost=shell-value
 export II_TEST_SELECT=ordinary
 ii p >"${tmp_dir}/ordinary.out"
-grep -Fx -- '--border-label= Enter render | e execute | y yank | q quit ' "$II_FZF_ARGS_LOG"
-grep -Fx -- '--bind=j:down,k:up,e:accept,y:accept,q:abort' "$II_FZF_ARGS_LOG"
+grep -Fx -- '--border-label= Enter render | e execute | y yank | i edit | q quit ' "$II_FZF_ARGS_LOG"
+grep -Fx -- '--expect=enter' "$II_FZF_ARGS_LOG"
+grep -Fx -- '--bind=j:down,k:up,e:execute-silent(printf exec > "$II_FZF_MODE_FILE")+accept,y:execute-silent(printf copy > "$II_FZF_MODE_FILE")+accept,i:execute-silent(printf edit > "$II_FZF_MODE_FILE")+accept,q:abort' "$II_FZF_ARGS_LOG"
 grep -F -- 'l:change-preview-window(up,99%,wrap,noinfo)' "$II_FZF_ARGS_LOG"
 grep -Fx -- '--sync' "$II_FZF_ARGS_LOG"
 grep -F -- 'start:hide-input+unbind(enter,' "$II_FZF_ARGS_LOG"
 grep -F -- 'result:disable-search+rebind(' "$II_FZF_ARGS_LOG"
 grep -F -- '/:execute-silent(printf search > "$II_FZF_MODE_FILE")+show-input+enable-search' "$II_FZF_ARGS_LOG"
 grep -F -- 'esc:transform(if [ "$(cat "$II_FZF_MODE_FILE")" = search ]' "$II_FZF_ARGS_LOG"
+grep -Fx 'transform-search(true)+hide-input+disable-search+transform-footer(printf %s "$II_FZF_NORMAL_FOOTER")+rebind(j,k,e,y,i,q,l,h,/)' "$II_FZF_ARGS_LOG"
 grep -Fx 'rhost used from shell: shell-value' "${tmp_dir}/ordinary.out"
 grep -Fx 'echo shell-value' "${tmp_dir}/ordinary.out"
 [[ ! -s "$II_GO_CALL_LOG" ]]

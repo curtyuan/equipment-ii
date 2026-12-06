@@ -59,7 +59,7 @@ ii_zsh_cmd_interactive() {
   ii_zsh_tmux_available || return
   (( $+commands[fzf] )) || { print -u2 'ii: fzf command not found'; return 1; }
 
-  local result action selected name value footer_status='' mode_file esc_normal_actions
+  local result action selected name value footer_status='' mode_file mode_state='' esc_normal_actions
   local -a result_lines
   local normal_footer search_footer
   local normal_keys='j,k,h,l,i,y,q,/'
@@ -68,18 +68,20 @@ ii_zsh_cmd_interactive() {
     print -r -- normal >|"$mode_file"
     normal_footer="j/k Move  / Search  i/l Edit  Enter Copy+Quit  y Copy  h/q Quit${footer_status:+  |  $footer_status}"
     search_footer="Type Filter  Esc Normal  Enter Copy+Quit${footer_status:+  |  $footer_status}"
-    esc_normal_actions="clear-query+hide-input+disable-search+transform-footer(printf %s \"\$II_FZF_NORMAL_FOOTER\")+rebind($normal_keys)"
+    # transform-search (not clear-query) so a zero-match filter re-selects the first item.
+    esc_normal_actions="transform-search(true)+hide-input+disable-search+transform-footer(printf %s \"\$II_FZF_NORMAL_FOOTER\")+rebind($normal_keys)"
     result="$(ii_zsh_interactive_entries | \
       II_FZF_NORMAL_FOOTER="$normal_footer" II_FZF_SEARCH_FOOTER="$search_footer" \
       II_FZF_MODE_FILE="$mode_file" II_FZF_ESC_NORMAL_ACTIONS="$esc_normal_actions" \
-        fzf -i --ansi --expect=enter,i,y --layout=reverse --prompt='ii vars> ' \
+        fzf -i --ansi --expect=enter --layout=reverse --prompt='ii vars> ' \
         $'--delimiter=\t' --with-nth=1,2 \
         --bind="start:hide-input+disable-search+rebind($normal_keys)" \
         --bind="/:execute-silent(printf search > \"\$II_FZF_MODE_FILE\")+show-input+enable-search+transform-footer(printf %s \"\$II_FZF_SEARCH_FOOTER\")+unbind($normal_keys)" \
         --bind='esc:transform(if [ "$(cat "$II_FZF_MODE_FILE")" = search ]; then printf normal > "$II_FZF_MODE_FILE"; printf %s "$II_FZF_ESC_NORMAL_ACTIONS"; else printf abort; fi)' \
-        --bind='j:down,k:up,l:accept,i:accept,y:accept,h:abort,q:abort' \
+        --bind='j:down,k:up,l:execute-silent(printf edit > "$II_FZF_MODE_FILE")+accept,i:execute-silent(printf edit > "$II_FZF_MODE_FILE")+accept,y:execute-silent(printf copy > "$II_FZF_MODE_FILE")+accept,h:abort,q:abort' \
         --footer="$normal_footer" --no-separator)"
     local result_status=$?
+    [[ -f "$mode_file" ]] && mode_state="$(command cat -- "$mode_file")"
     command rm -f -- "$mode_file"
     (( result_status == 0 )) || return 1
     [[ -n "$result" ]] || return 1
@@ -91,9 +93,15 @@ ii_zsh_cmd_interactive() {
       action="${result_lines[2]}"
       selected="${result_lines[1]}"
     else
+      # Plain accept (a key outside --expect) prints an empty key line first.
       action=enter
-      selected="${result_lines[1]}"
+      if [[ -n "${result_lines[1]:-}" ]]; then selected="${result_lines[1]}"
+      else selected="${result_lines[2]:-}"; fi
     fi
+    case "$mode_state" in
+      edit) action=i ;;
+      copy) action=y ;;
+    esac
     [[ -n "${II_INTERACTIVE_KEY:-}" ]] && action="$II_INTERACTIVE_KEY"
     selected="${selected%%$'\n'*}"
     name="${selected%%$'\t'*}"

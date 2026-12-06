@@ -126,17 +126,17 @@ ii clip backend tmux >"${tmp_dir}/clip.out"
 [[ "$(tmux -S "$socket" show-environment II_CLIP_BACKEND)" == II_CLIP_BACKEND=tmux ]]
 
 FZF_DEFAULT_OPTS='--filter=add' II_ADD_VAR_FILTER=interactive II_ADD_VALUE_FILTER=created \
-  ii i >"${tmp_dir}/interactive-add.out"
+  ii ve >"${tmp_dir}/interactive-add.out"
 [[ "$interactive" == created ]]
 [[ "$(tmux -S "$socket" show-environment ii_interactive)" == ii_interactive=created ]]
 
 FZF_DEFAULT_OPTS='--filter=interactive' II_INTERACTIVE_KEY=i II_EDIT_VALUE_FILTER=edited \
-  ii i >"${tmp_dir}/interactive-edit.out"
+  ii ve >"${tmp_dir}/interactive-edit.out"
 [[ "$interactive" == edited ]]
 [[ "$(tmux -S "$socket" show-environment ii_interactive)" == ii_interactive=edited ]]
 
 FZF_DEFAULT_OPTS='--filter=interactive' II_INTERACTIVE_KEY=y II_CLIP_BACKEND=tmux \
-  ii i >"${tmp_dir}/interactive-copy.out"
+  ii ve >"${tmp_dir}/interactive-copy.out"
 [[ "$(tmux -S "$socket" save-buffer -)" == edited ]]
 
 [[ ! -s "$II_GO_CALL_LOG" ]]

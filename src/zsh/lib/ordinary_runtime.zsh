@@ -76,7 +76,7 @@ ii_ordinary_resolve() {
       [[ " $* " != *" -h "* && " $* " != *" --help "* && " $* " != *" help "* ]] &&
         print -r -- clipboard
       ;;
-    interactive|i)
+    ve)
       [[ $# -eq 0 ]] && print -r -- variable-interactive
       ;;
     pc|pe|pce)

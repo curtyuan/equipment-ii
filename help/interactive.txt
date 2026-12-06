@@ -1,11 +1,7 @@
-usage: ii interactive
-       ii i
-
-Aliases:
-  i
+usage: ii ve
 
 Help:
-  ii help interactive
+  ii help ve
 
 Select variables with fzf, edit values, and copy values.
 Default variable names are shown even before they have values.

@@ -21,6 +21,7 @@ contracts, and generated packages are build outputs. Start a new agent with
 | Configure or diagnose clipboard transport | [clipboard.md](clipboard.md) |
 | Native tmux `:ii` alias, shortcut keys and input popups | [tmux-integration.md](tmux-integration.md) |
 | Runtime ownership, configuration, source map | [architecture.md](architecture.md) |
+| Why a Go layer exists and its replacement options | [research/go-replace.md](research/go-replace.md) |
 | Public help routing and maintenance | [help.md](help.md) |
 | Validation commands and coverage limits | [testing.md](testing.md) |
 | Package, version, release workflow | [release.md](release.md) |

@@ -43,7 +43,7 @@ and an executable `${II_ZSH_ROOT}/script/ii-tmux-popup`, scans all
 ```
 
 and inspects the leader key and both shortcut-table bindings. `version=4` is
-the integration schema, not product version `0.2.13`. The plugin repairs a
+the integration schema, not product version `0.2.14`. The plugin repairs a
 missing executable bit on that helper (and on `ii-go`) while sourcing, before
 this check runs; when repair is impossible, for example on a read-only install,
 the check fails with its notice.

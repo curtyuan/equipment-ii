@@ -1,10 +1,11 @@
 # ii documentation
 
-Current implementation: **0.2.13** at commit `2de6283`, reviewed on 2026-09-10,
-including the `--os`/pick-path flow and `--pic` method picking in both bundled
-modules plus `--connect` (TLKC) standby transfer in fnc. Source code
-determines behavior; help text and tests are supporting contracts, and generated
-packages are build outputs. Start a new agent with [handoff.md](handoff.md).
+Current implementation: **0.2.14** at commit `ca27ab7`, reviewed on 2026-12-06,
+including the renamed fhttp/fnc payload-set flows (`--os`/pick-path plus the
+lfile dir picker), the `ii ve` variable editor and the tmux leader-key shortcut
+table. Source code determines behavior; help text and tests are supporting
+contracts, and generated packages are build outputs. Start a new agent with
+[handoff.md](handoff.md).
 
 ## Reading map
 

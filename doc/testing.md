@@ -285,7 +285,8 @@ but is now only wired into fnc.
 | `test/contract/fhttp` (43 cases: typed-path prompt with port-probe ordering, picker select/descend/climb-up/Esc-abort, non-tty status-2 hint) and `fnc` (33 cases) | Passed, each exit 0 |
 | Remaining suite invoked directly (`ordinary-set`, `payload-render-shared`, `payload-routing`, `module`, `fzf-modes-tmux`, `web-helpers`, `combo-launch`, both tmux-popup contracts, plus the thirteen Go-dependent contracts against prebuilt `build/ii-go`) | Passed, each exit 0 |
 | Docs/demo alignment (modules.md, intro.md, testing.md, transcript, modules.html; payloads.html demo re-captured from a real run) | Done; zero stale-name residuals repo-wide |
-| fmt-check / vet / Go unit tests / fresh build+package | Not run: no Go executable in this environment |
+| fmt-check / vet / Go unit tests | Not run: no Go executable in this environment |
+| Release packaging via `make -o build package` (reuses the current `build/ii-go`; src/go untouched since its last build, ldflags carry no version stamp) plus the release.md smoke — `ii version` reports 0.2.14 and the popup helper agrees; module payloads ship under their new names | Passed at tag v0.2.14 (`ca27ab7`) |
 
 Bug fixed along the way: `local dir="${1:-$PWD}" start_dir="$dir"` as one
 statement aborted under `set -u` with "parameter not set" (the self-reference is

@@ -1,12 +1,11 @@
 # Agent handoff
 
 Read [architecture.md](architecture.md) first, then the feature page indexed in
-[README.md](README.md). This handoff describes `VERSION=0.2.13` at source commit
-`2de6283`, reviewed 2026-09-10; the bundled modules carry the `--os`/pick-path,
-`--pic`/`--connect` work described in [modules.md](modules.md). The earlier
-documentation refresh modified only `doc/`; source, static runtime help, payloads,
-build definitions and other repos remain untouched. Current validation and its
-limits are in [testing.md](testing.md).
+[README.md](README.md). This handoff describes `VERSION=0.2.14` at source commit
+`ca27ab7`, reviewed 2026-12-06; the bundled modules carry the renamed fhttp/fnc
+payload-set flows (`--os`/pick-path, lfile dir picker) described in
+[modules.md](modules.md), and tmux integration carries the leader-key shortcut
+table. Current validation and its limits are in [testing.md](testing.md).
 
 ## Source-of-truth order
 

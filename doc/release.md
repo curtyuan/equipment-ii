@@ -1,6 +1,6 @@
 # Build and release
 
-[VERSION](../VERSION) is the release version; at this review it is `0.2.13`.
+[VERSION](../VERSION) is the release version; at this review it is `0.2.14`.
 [Makefile](../Makefile) defines packaging and
 [release.yml](../.github/workflows/release.yml) defines publication. There is no
 version-bump tool or installer script in the current tree.
@@ -18,6 +18,12 @@ make        # build and package export/ii
 Build sets `CGO_ENABLED=0 GOOS=linux GOARCH=amd64`, `-trimpath`, and linker flags
 `-s -w`. This is the sole deployment platform. `make package` rebuilds and
 replaces `export/ii`; it does not clean unrelated export directories.
+
+With no local Go toolchain but an up-to-date `build/ii-go`, `make -o build
+package` re-runs every packaging step against that existing binary; this stays
+faithful only while `src/go` is unchanged, because nothing stamps a version into
+the executable. The tag-push workflow rebuilds canonically on the runner either
+way.
 
 ```text
 export/ii/

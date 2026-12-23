@@ -43,8 +43,10 @@ ii ls
 ```
 
 Setting `rhost` also auto-detects `lhost` from `tun0` with
-`ip -4 -o addr show dev tun0`, so the tunnel-side address is filled in for you.
-Disable it with `II_AUTO_DETECT_LHOST=0`, or run detection explicitly with
+`ip -4 -o addr show dev tun0`, so the tunnel-side address is filled in for you. If the interface has no IPv4
+address (for example, no tunnel is up), `rhost` is still set and ii prompts for
+`lhost` in an interactive shell; press Enter to skip and set it later with
+`ii sl`. Disable it with `II_AUTO_DETECT_LHOST=0`, or run detection explicitly with
 `ii s -d eth0`.
 
 Everything is browsable with fzf. `ii ve` lists populated names first, empty

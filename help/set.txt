@@ -63,7 +63,9 @@ Forms:
   automatic lhost detect
     When rhost or rhosts is set, ii automatically detects lhost from the
     configured interface and prints the detected value. This is controlled by
-    II_AUTO_DETECT_LHOST and II_AUTO_DETECT_LHOST_INTERFACE.
+    II_AUTO_DETECT_LHOST and II_AUTO_DETECT_LHOST_INTERFACE. If the interface
+    has no IPv4 address, rhost is still set and ii prompts for lhost in an
+    interactive terminal; an empty answer leaves lhost unchanged.
 
 Notes:
   An empty value is equivalent to unset: ii removes the tmux entry and the

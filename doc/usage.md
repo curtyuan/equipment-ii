@@ -79,7 +79,9 @@ leave earlier writes applied.
 Explicitly setting non-empty `rhost` or `rhosts` optionally detects `lhost`
 using `ip -4 -o addr show dev INTERFACE`. Automatic detection defaults to `tun0`
 and can be disabled with `II_AUTO_DETECT_LHOST=0`. A detection failure leaves
-the already-set remote host in place. Import paths do not invoke this automatic
+the already-set remote host in place; in an interactive terminal ii then
+prompts for `lhost`, and an empty answer (or no terminal) leaves `lhost`
+unchanged. Import paths do not invoke this automatic
 detection; explicit `ii s -d` reports detection failure directly.
 
 ## Import and load

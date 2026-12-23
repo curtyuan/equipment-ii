@@ -38,7 +38,7 @@
   <h2>重點</h2>
   <ul class="points">
     <li><b>名稱正規化</b>：一律小寫；<code>r</code>→rhost、<code>l</code>→lhost、<code>d</code>→domain、<code>user</code>/<code>username</code>→usert、<code>passwd</code>/<code>password</code>→passt。自訂名稱須符合 <code>[a-z_][a-z0-9_]*</code>。</li>
-    <li><b>rhost 自動偵測 lhost</b>：明確設定非空 <code>rhost</code>/<code>rhosts</code> 時，用 <code>ip -4 -o addr show dev tun0</code>（介面可用 <code>II_AUTO_DETECT_LHOST_INTERFACE</code> 改、<code>II_AUTO_DETECT_LHOST=0</code> 關）；偵測失敗保留已設的 rhost。</li>
+    <li><b>rhost 自動偵測 lhost</b>：明確設定非空 <code>rhost</code>/<code>rhosts</code> 時，用 <code>ip -4 -o addr show dev tun0</code>（介面可用 <code>II_AUTO_DETECT_LHOST_INTERFACE</code> 改、<code>II_AUTO_DETECT_LHOST=0</code> 關）；偵測失敗仍保留已設的 rhost，互動終端機下會改為 prompt 手動輸入 lhost（直接 Enter 跳過，lhost 維持不變）。</li>
     <li><b>匯入</b>：<code>ii ss NAME[,NAME...]</code>（從 shell 變數）、<code>ii sha</code>（只匯非空預設名）、<code>ii sf [PATH]</code>（dotenv 檔案，解析不 source）。</li>
     <li><b>載入</b>：<code>ii l</code> 把非空存檔值 load 進本 shell；<code>ii la</code> 列出本 window 各 pane、選定後把字面 <code>ii l</code>+Enter 送過去（目前 pane 直接本地 load）。</li>
     <li><b>讀取與複製</b>：<code>ii g FILTER</code>（<code>r</code>/<code>l</code>/<code>d</code> 展開為 rhost/lhost/domain）經 fzf 選定後<b>複製並印出</b>，不改變數；<code>ii gr</code>/<code>ii gl</code> 是快捷形式。</li>

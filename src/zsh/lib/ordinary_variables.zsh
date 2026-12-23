@@ -73,11 +73,24 @@ ii_zsh_maybe_detect_lhost() {
   local internal="$1"
   [[ "$internal" == (ii_rhost|ii_rhosts) ]] || return 0
   [[ "${II_AUTO_DETECT_LHOST:-1}" != 0 ]] || return 0
-  local value
-  value="$(ii_zsh_detect_interface_ipv4 "${II_AUTO_DETECT_LHOST_INTERFACE:-tun0}")" || return 0
-  tmux set-environment ii_lhost "$value" || return
-  ii_zsh_export_value ii_lhost "$value" || return
-  print -r -- "lhost has automatically sets as $value"
+  local interface="${II_AUTO_DETECT_LHOST_INTERFACE:-tun0}" value
+  if value="$(ii_zsh_detect_interface_ipv4 "$interface" 2>/dev/null)"; then
+    tmux set-environment ii_lhost "$value" || return
+    ii_zsh_export_value ii_lhost "$value" || return
+    print -r -- "lhost has automatically sets as $value"
+    return 0
+  fi
+
+  # No usable interface: rhost is already stored, so let the user type lhost
+  # by hand. Empty input (or no terminal) leaves lhost untouched; use ii sl.
+  [[ -t 0 && -t 2 ]] || return 0
+  IFS= read -r "value?ii: no IPv4 on ${interface}; enter lhost (empty to skip): " || {
+    print -u2
+    return 0
+  }
+  value="${value//[[:space:]]/}"
+  [[ -n "$value" ]] || return 0
+  ii_zsh_store_value ii_lhost "$value"
 }
 
 ii_zsh_set_assignment() {
